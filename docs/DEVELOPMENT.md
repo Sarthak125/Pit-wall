@@ -62,6 +62,22 @@ npm run build
 - **Netlify, Vercel or Cloudflare Pages:** build command `npm run build`, output folder `dist`.
 - **Android app:** the APK in `public/pit-wall.apk` deploys with the site. The file that lets it open without an address bar (`/.well-known/assetlinks.json`) lives in the separate [`Sarthak125.github.io`](https://github.com/Sarthak125/sarthak125.github.io) repository, which serves https://sarthak125.github.io/ and forwards the home page to Pit Wall. Building and signing new versions: [`android/README.md`](../android/README.md).
 
+## Releases
+
+Pit Wall uses version numbers ([Semantic Versioning](https://semver.org/spec/v2.0.0.html)) and keeps its release history in [CHANGELOG.md](../CHANGELOG.md), in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format. For an app:
+
+- **Major** (2.0.0): something people rely on breaks or goes, such as a removed page or settings that no longer carry over.
+- **Minor** (1.1.0): new features or visible improvements.
+- **Patch** (1.0.1): fixes, wording and documentation only.
+
+How a change goes out:
+
+1. On its branch, the change is described under **[Unreleased]** in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
+2. When it is deployed, **[Unreleased]** becomes a new numbered section with the date (for example `## [1.1.0] - 2026-12-01`), and `version` in `package.json` is set to match. The compare links at the bottom of the changelog are updated.
+3. After the deploy passes, the commit on `main` is tagged (`v1.1.0`) and published as a GitHub release with the same notes, on the [releases page](https://github.com/Sarthak125/Pit-wall/releases).
+
+Settings, About shows the version the app was built from (`__APP_VERSION__`, set from `package.json` in `vite.config.ts`), with a link to the changelog.
+
 ## Project layout
 
 ```

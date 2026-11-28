@@ -1,10 +1,24 @@
 # Changelog
 
-What changed on the live site, newest first. Pit Wall is deployed continuously from `main` rather than in numbered releases, so entries are grouped as **Latest** and **Earlier** instead of by version. How each feature works today is in [docs/FEATURES.md](docs/FEATURES.md).
+All notable changes to Pit Wall, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and version numbers follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), applied to an app like this:
 
+- **Major** (2.0.0): a change that breaks something people rely on, such as removing a page or a feature, or settings that no longer carry over.
+- **Minor** (1.1.0): new features or visible improvements.
+- **Patch** (1.0.1): fixes, wording and documentation only.
 
-## Latest
+Each release is deployed to the live site, tagged in git (for example `v1.1.0`) and listed on the [GitHub releases page](https://github.com/Sarthak125/Pit-wall/releases). How each feature works today is in [docs/FEATURES.md](docs/FEATURES.md).
 
+## [Unreleased]
+
+Nothing yet.
+
+## [1.0.0] - 2026-11-29
+
+The first numbered release: everything Pit Wall did up to 29 November 2026. Before this the app was deployed continuously without version numbers, so the changes below are not dated or split into earlier releases. Newest first.
+
+### Latest changes before 1.0.0
+
+- **Version numbers and release history:** this changelog is organised by release, each release is tagged in git and published on the GitHub releases page, and Settings, About shows the version you are running.
 - **Shorter team names:** Jolpica's long names "RB F1 Team", "Alpine F1 Team", "Haas F1 Team" and "Cadillac F1 Team" now show as **Racing Bulls**, **Alpine**, **Haas** and **Cadillac** on every page that uses Jolpica data. RB keeps its name for seasons before 2025, when it was not yet Racing Bulls. Live Timing keeps the names Formula 1's feed sends.
 - **Drivers with few starts on Standings:** a driver who started a quarter or fewer of the Grands Prix held (once 6 have been held) carries a small tag such as "1 of 21 races", so a low place is not read as a full season. It states the count only, not why.
 - **Standings: movement, ties and what is still to play for:** both tables show places gained or lost since the round before (▲1, ▼2) and the points scored in it (+18). When two are level on points, a note under the table says why one is ahead (for example "Russell is ahead on countback: more 2nd places in Grand Prix results (4 to 2)"). A new **Still to play for** panel under the Constructors' table says how many races and points are left and which places are settled and which can still change. See [Standings, Calendar and Drivers](docs/FEATURES.md#standings-calendar-and-drivers).
@@ -73,7 +87,7 @@ What changed on the live site, newest first. Pit Wall is deployed continuously f
 - **Long-run pace in practice:** each driver's longest run on one set of tyres, with average lap, laps and how much time they lost per lap.
 - **Feed status:** a pill in the session bar says whether F1's live feed is live, quiet, reconnecting or offline. If the connection drops, the last timing stays on screen while it reconnects.
 - **Automated tests before every deploy:** the site only goes live if the unit and browser tests pass. See [Tests](docs/DEVELOPMENT.md#tests).
-## Earlier
+### Earlier changes
 
 - **Positions lap by lap on Live Timing:** during a live race it uses Formula 1's free lap-by-lap positions, so the chart is complete from the start however late you open the page; after the race it comes from OpenF1. See [Positions lap by lap](docs/FEATURES.md#live-timing).
 - **Pit stops panel:** every stop with its stationary time and pit lane time, the stop number, and the fastest stop highlighted.
@@ -103,3 +117,6 @@ What changed on the live site, newest first. Pit Wall is deployed continuously f
   - A banner offers **Reload** when a new version is ready.
   - Rate-limit waits are capped, so a page never stalls.
 - **Readability:** larger text on all screens.
+
+[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Sarthak125/Pit-wall/releases/tag/v1.0.0

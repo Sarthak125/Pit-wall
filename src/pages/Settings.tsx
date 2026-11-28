@@ -78,6 +78,10 @@ export function Settings() {
           and weekend weather forecasts on race pages from Open-Meteo. FIA message types (penalty, noted, under investigation) are worked out from the official
           message wording, so an unusual message may land in "Other". This is an unofficial fan project and is not affiliated with Formula 1 or the FIA.
         </p>
+        <p className="muted" style={{ margin: '10px 0 0' }}>
+          Version <span className="mono">{__APP_VERSION__}</span> ·{' '}
+          <a className="link" href="https://github.com/Sarthak125/Pit-wall/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What's new</a>
+        </p>
       </section>
       <Footer />
     </>

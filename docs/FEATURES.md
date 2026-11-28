@@ -289,6 +289,7 @@ The **?** button in the header (next to Settings) opens a guide to the app, also
 - **Data copy:** how long ago Pit Wall's own copy of the Jolpica data was fetched, and a note when it is more than 12 hours old (the refresh has missed several runs).
 - Optional OpenF1 access token and request budget. OpenF1 allows 30 requests a minute (3 a second) for free use and 60 a minute (6 a second) with its paid supporter plan; the per-second cap follows the per-minute setting. At the default 30 Live Timing stays just under it, and at 60 or more everything updates up to twice as often. Without a token, live sessions use Formula 1's free feed instead (see [During live sessions](#during-live-sessions)).
 - Clear cached data.
+- **About:** where the data comes from, and the version you are running with a **What's new** link to the [changelog](../CHANGELOG.md).
 
 Settings are saved on each device. When signed in, the ones listed under Account also follow the account; the OpenF1 token and request budget, device notifications and TV delay always stay on the device.
 

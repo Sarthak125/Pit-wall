@@ -19,7 +19,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 - **Optional sign-in** to keep settings the same on every device, with super admin, admin and user roles.
 - Works offline once opened, in dark and light themes, and is checked for accessibility (WCAG 2.1 AA) on every deploy.
 
-The full list, page by page, is in [docs/FEATURES.md](docs/FEATURES.md). What changed recently is in the [changelog](CHANGELOG.md).
+The full list, page by page, is in [docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in the [changelog](CHANGELOG.md). Settings, About shows the version you are running.
 
 ## Use it
 
@@ -56,7 +56,7 @@ Formula 1 has no public official API. Pit Wall uses free community and public so
 | Document | What is in it |
 | --- | --- |
 | [docs/FEATURES.md](docs/FEATURES.md) | Every page and feature in detail |
-| [CHANGELOG.md](CHANGELOG.md) | What changed on the live site, newest first |
+| [CHANGELOG.md](CHANGELOG.md) | Release history: what changed in each version, newest first (also on the [releases page](https://github.com/Sarthak125/Pit-wall/releases)) |
 | [docs/DATA.md](docs/DATA.md) | Data sources, Pit Wall's own data copies, request limits and loading |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running locally, tests, deploying, project layout |
 | [docs/SIGN-IN.md](docs/SIGN-IN.md) | Setting up optional sign-in (Supabase) and the roles |
