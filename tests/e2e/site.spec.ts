@@ -785,6 +785,9 @@ test('team cards: every team in championship order, with ratings and its drivers
   const pills = await cards.first().locator('.dc-front .dc-form i').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
   for (let i = 1; i < pills.length; i++) expect(pills[i][0]).toBeGreaterThanOrEqual(pills[i - 1][1]);
   await cards.first().locator('.dc-front .dc-turn').click();
+  // Measure once the card has finished turning over (mid-turn the back is mirrored).
+  await expect(cards.first()).toHaveClass(/dc-is-flipped/);
+  await page.waitForTimeout(1_000);
   const row = cards.first().locator('.dc-back .dc-team-row').first();
   await expect(row).toContainText(/starts?\s*\d+ pts$/);
   const parts = await row.locator(':scope > *').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right, r.height]));
