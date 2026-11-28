@@ -1347,7 +1347,8 @@ html { zoom: 1.1; }
 
 /* Driver cards: rating change, chart switch, share, team of the weekend, team cards */
 .dc-badge .dc-ovr { position: relative; }
-.dc-ovr-move { font: 700 3.6cqw/1 var(--mono); font-style: normal; align-self: center; margin-left: .4cqw; text-shadow: none; }
+/* The change since the previous round, as a small pill on the same line as OVR (outside the badge's narrow column). */
+.dc-ovr-move { position: absolute; left: 100%; bottom: .2cqw; margin-left: 1.4cqw; padding: .7cqw 1.4cqw; border-radius: 999px; font: 700 3.3cqw/1 var(--mono); font-style: normal; white-space: nowrap; text-shadow: none; background: rgba(0,0,0,.55); }
 .dc-ovr-move.dc-up { color: var(--up); } .dc-ovr-move.dc-down { color: var(--down); }
 .dc-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
 .dc-chart-head h4 { margin: 0; }
