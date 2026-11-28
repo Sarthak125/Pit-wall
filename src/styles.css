@@ -1365,13 +1365,15 @@ html { zoom: 1.1; }
 .dc-totw { margin: 4px 0 24px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, #B8862B 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, #B8862B 14%, transparent), transparent 60%); }
 .dc-totw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
 .dc-totw-head h2 { margin: 0; }
-.dc-totw-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 290px); gap: 22px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+.dc-totw-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 290px); gap: 22px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; align-items: start; }
+/* Wide screens: all five side by side, no sideways scrolling. */
+@media (min-width: 1200px) { .dc-totw-row { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: visible; } }
 .dc-totw-row .dc-item { scroll-snap-align: start; }
 .dc-totw-row .dc { max-width: 290px; }
-.dc-totw-why { width: 100%; max-width: 290px; margin-bottom: 8px; font-size: 13px; }
+.dc-totw-why { width: 100%; max-width: 290px; margin-bottom: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-totw-why .dc-up { color: var(--green); font-weight: 700; font-family: var(--mono); }
 .dc-face.dc-totw-card { --edge-a: #F8E3A0; --edge-b: #6B4E16; --foil: 0.11; }
-.dc-special .dc-rare { color: #1b1305; background: linear-gradient(135deg, #F8E3A0, #B8862B); border-color: transparent; white-space: normal; max-width: 30cqw; }
+.dc-ribbon { position: absolute; z-index: 5; right: 4cqw; top: 4.5cqw; padding: 1.2cqw 2.8cqw; border-radius: 999px; font: 700 3.1cqw/1 var(--body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: #1b1305; background: linear-gradient(135deg, #F8E3A0, #B8862B); box-shadow: 0 .6cqw 2cqw rgba(0,0,0,.45); }
 .dc-teamcard .dc-ghost { font-size: 70cqw; }
 .dc-team-name b { font-size: 11cqw; line-height: .95; }
 .dc-team-drivers { position: absolute; z-index: 4; right: 5cqw; top: 6cqw; display: flex; flex-direction: column; align-items: flex-end; gap: 1.4cqw; font: 700 4.6cqw/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; color: #fff; text-shadow: 0 .4cqw 1.6cqw rgba(0,0,0,.6); }
@@ -1388,3 +1390,12 @@ html { zoom: 1.1; }
 .totw-dotw { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; color: #1b1305; background: linear-gradient(135deg, #F8E3A0, #B8862B); }
 .totw-num { font-family: var(--mono); white-space: nowrap; }
 .totw-num .dc-up { color: var(--green); }
+
+/* Team cards: both drivers' photos side by side, with names and points under each */
+.dc-photo.dc-duo { display: flex; gap: 0; width: 86%; }
+.dc-duo figure { position: relative; flex: 1 1 50%; margin: 0; min-width: 0; overflow: hidden; }
+.dc-duo figure + figure { margin-left: -6%; mask: linear-gradient(to right, transparent 0, #000 14%); }
+.dc-duo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; filter: saturate(.9) contrast(1.06); }
+.dc-duo figcaption { position: absolute; z-index: 2; left: 0; right: 0; bottom: 40%; text-align: center; font: 700 4.6cqw/1.05 var(--display); letter-spacing: .03em; text-transform: uppercase; color: #fff; text-shadow: 0 .4cqw 1.8cqw rgba(0,0,0,.85); }
+.dc-duo figcaption small { display: block; font: 500 3.2cqw/1.25 var(--mono); color: rgba(255,255,255,.85); text-transform: none; }
+.dc-totw-row .dc-profile { white-space: nowrap; }

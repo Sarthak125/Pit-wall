@@ -14,7 +14,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Added
 
-- **Team cards:** a **Teams** tab on the Drivers page with a card for every constructor: six stats rated against the other teams (points per round, qualifying, race finish, points finishes, reliability, driver pairing), an overall rating, the drivers and a back with the season chart.
+- **Team cards:** a **Teams** tab on the Drivers page with a card for every constructor, showing both drivers' photos: six stats rated against the other teams (points per round, qualifying, race finish, points finishes, reliability, driver pairing), an overall rating, the drivers and a back with the season chart.
 - **Team of the weekend:** above the driver cards, the five drivers whose rating rose most after the latest round, with a gold Driver of the weekend card; also on the Dashboard (hidden in spoiler-free mode).
 - **Share a card:** save or share any driver or team card as an image, marked as an unofficial Pit Wall rating.
 - **Rating movement:** the overall rating shows how much it moved since the previous round, and the back of a card can switch its chart to the overall rating across the season.

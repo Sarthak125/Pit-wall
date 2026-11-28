@@ -44,7 +44,7 @@ describe('team cards', () => {
   it('rates the pairing by how evenly both drivers score', () => {
     const y = snaps[3].teams.y;
     expect(y.raw.pairing).toEqual([12 * 4, 15 * 3 + 25]);
-    expect(teamStatFigure(5, y)).toBe(`${15 * 3 + 25 - 48} pts apart`);
+    expect(teamStatFigure(5, y)).toBe(`${15 * 3 + 25 - 48} pt gap`);
   });
   it('uses the official standing in the last round', () => {
     const s = teamCardSnapshots(races, [], qualis, new Map([['y', { pos: 1, points: 500 }]]));

@@ -736,8 +736,8 @@ test('driver cards: team of the weekend, rating change, the rating chart and sha
   const n = await picks.count();
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThanOrEqual(5);
-  await expect(picks.first().locator('.dc-rare')).toHaveText('Driver of the weekend');
-  if (n > 1) await expect(picks.nth(1).locator('.dc-rare')).toHaveText('Team of the weekend');
+  await expect(picks.first().locator('.dc-ribbon')).toHaveText('Driver of the weekend');
+  if (n > 1) await expect(picks.nth(1).locator('.dc-ribbon')).toHaveText('Team of the weekend');
   // Each pick says how far its rating rose, biggest first.
   const rises = (await totw.locator('.dc-totw-why .dc-up').allTextContents()).map((t) => Number(t.replace('▲', '')));
   expect(rises.every((r) => r > 0)).toBe(true);
@@ -778,7 +778,8 @@ test('team cards: every team in championship order, with ratings and its drivers
   const ratings = (await cards.first().locator('.dc-front .dc-cell .dc-r').allTextContents()).map(Number);
   expect(ratings).toHaveLength(6);
   expect(ratings.every((r) => r >= 1 && r <= 99)).toBe(true);
-  expect(await cards.first().locator('.dc-team-drivers span').count()).toBeGreaterThanOrEqual(2);
+  await expect(cards.first().locator('.dc-duo figure')).toHaveCount(2);
+  await expect(cards.first().locator('.dc-duo figcaption').first()).toContainText(/pts/);
   await expect(page.getByText('How team ratings work')).toBeVisible();
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);

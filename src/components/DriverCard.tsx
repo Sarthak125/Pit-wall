@@ -111,7 +111,8 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
   const colour = teamColour(card.teamId || card.team);
   const building = !card.ratings;
   const rarity = special === 'dotw' ? 'dc-gold dc-special' : special === 'totw' ? 'dc-totw-card dc-special' : building ? 'dc-building' : card.pos === 1 ? 'dc-gold' : card.pos <= 3 ? 'dc-silver' : '';
-  const rareLabel = special === 'dotw' ? 'Driver of the weekend' : special === 'totw' ? 'Team of the weekend' : building ? 'Building' : card.pos === 1 ? 'Leader' : card.pos <= 3 ? 'Top 3' : '';
+  const rareLabel = special ? '' : building ? 'Building' : card.pos === 1 ? 'Leader' : card.pos <= 3 ? 'Top 3' : '';
+  const ribbon = special === 'dotw' ? 'Driver of the weekend' : special === 'totw' ? 'Team of the weekend' : '';
   const overall = card.overall;
   const ovrMove = overall != null && prev?.overall != null ? overall - prev.overall : 0;
 
@@ -184,6 +185,7 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
               <div className="dc-nat">{NATIONS[card.nationality] ?? card.nationality} · #{card.number}</div>
               {rareLabel && <div className="dc-rare">{rareLabel}</div>}
             </div>
+            {ribbon && <div className="dc-ribbon">{ribbon}</div>}
             <div className="dc-name"><small>{card.given}</small><b>{card.family}</b><i /></div>
             {building ? (
               <div className="dc-building-note">
@@ -318,13 +320,13 @@ export function DriverCardSection({ season, driverId, wikiUrl, name }: { season:
 }
 
 /** Under a card: a link to the driver's page and the star to make them the favourite driver. */
-function CardActions({ code, given, family, share = true }: { code: string; given: string; family: string; share?: boolean }) {
+function CardActions({ code, given, family, share = true, compact = false }: { code: string; given: string; family: string; share?: boolean; compact?: boolean }) {
   const { favoriteDriver } = useSettings();
   const fav = favoriteDriver === code;
   const name = `${given} ${family}`;
   return (
     <div className="dc-actions">
-      <a className="dc-profile" href={driverHref(code)}>Open {family} profile <span aria-hidden="true">→</span></a>
+      <a className="dc-profile" href={driverHref(code)} aria-label={compact ? `Open ${family} profile` : undefined}>{compact ? family : `Open ${family} profile`} <span aria-hidden="true">→</span></a>
       <span className="dc-actions-r">
         {share && <ShareButton name={name} />}
         <button className="star-btn" aria-pressed={fav} aria-label={fav ? `Remove ${name} as favourite` : `Make ${name} your favourite`} onClick={() => setFavorite(code, name)}>
@@ -501,10 +503,10 @@ function TeamOfWeekendRow({ snapshots, round, photos, trend, ratingTrend, prev }
         {t.picks.map((p, i) => (
           <div className="dc-item" key={p.card.driverId}>
             <div className="dc-totw-why">
-              <b>{p.card.family}</b> <span className="dc-up">▲{p.rise}</span> <span className="muted">{p.before} to {p.card.overall} · {p.points} {p.points === 1 ? 'pt' : 'pts'} this weekend</span>
+              <b>{p.card.family}</b> <span className="dc-up">▲{p.rise}</span> <span className="muted" title={`Overall rating ${p.before} to ${p.card.overall}; ${p.points} ${p.points === 1 ? 'point' : 'points'} this weekend`}>{p.before} → {p.card.overall} · {p.points} {p.points === 1 ? 'pt' : 'pts'}</span>
             </div>
             <DriverCard card={p.card} prev={prev?.cards[p.card.driverId]} trend={trend(p.card.driverId)} ratingTrend={ratingTrend(p.card.driverId)} photo={photos[p.card.driverId]} special={i === 0 ? 'dotw' : 'totw'} />
-            <CardActions code={p.card.code} given={p.card.given} family={p.card.family} />
+            <CardActions code={p.card.code} given={p.card.given} family={p.card.family} compact />
           </div>
         ))}
       </div>

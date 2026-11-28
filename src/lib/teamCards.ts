@@ -215,6 +215,6 @@ export function teamStatFigure(k: number, t: TeamCardData): string {
     case 2: return r.finish == null ? '-' : `P${r.finish.toFixed(1)}`;
     case 3: return r.pointsFinishes == null ? '-' : `${r.pointsFinishes}%`;
     case 4: return r.reliability == null ? '-' : `${r.reliability}%`;
-    default: return r.pairing ? `${r.pairing[1] - r.pairing[0]} pts apart` : '-';
+    default: return r.pairing ? `${r.pairing[1] - r.pairing[0]} pt gap` : '-';
   }
 }
