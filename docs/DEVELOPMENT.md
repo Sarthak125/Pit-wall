@@ -68,7 +68,9 @@ Pit Wall uses version numbers ([Semantic Versioning](https://semver.org/spec/v2.
 
 - **Major** (2.0.0): something people rely on breaks or goes, such as a removed page or settings that no longer carry over.
 - **Minor** (1.1.0): new features or visible improvements.
-- **Patch** (1.0.1): fixes, wording and documentation only.
+- **Patch** (1.0.1): fixes and wording in the app, and behind-the-scenes changes.
+
+Changes to the README or `docs/` alone are not released on their own: they wait under **Unreleased** for the next release, so the release list only shows versions of the app.
 
 How a change goes out:
 

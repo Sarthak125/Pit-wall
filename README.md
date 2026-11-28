@@ -1,5 +1,7 @@
 # Pit Wall: F1 dashboard
 
+[![Latest release](https://img.shields.io/github/v/release/Sarthak125/Pit-wall?label=release)](https://github.com/Sarthak125/Pit-wall/releases/latest) [![Deploy](https://github.com/Sarthak125/Pit-wall/actions/workflows/deploy.yml/badge.svg)](https://github.com/Sarthak125/Pit-wall/actions/workflows/deploy.yml)
+
 An installable web app (PWA) for Formula 1: live timing with a moving track map, FIA race control messages in plain English, team radio, standings, a calendar, race and circuit pages, driver and team pages, and a personal page for your favourite driver and team. One codebase runs in a laptop browser and installs on an Android tablet or phone like an app.
 
 **Live site:** https://sarthak125.github.io/Pit-wall/

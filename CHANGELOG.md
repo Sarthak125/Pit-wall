@@ -4,13 +4,17 @@ All notable changes to Pit Wall, newest first. The format follows [Keep a Change
 
 - **Major** (2.0.0): a change that breaks something people rely on, such as removing a page or a feature, or settings that no longer carry over.
 - **Minor** (1.1.0): new features or visible improvements.
-- **Patch** (1.0.1): fixes, wording and documentation only.
+- **Patch** (1.0.1): fixes and wording in the app, and behind-the-scenes changes.
+
+Changes to the repository's documentation alone (the README and `docs/`) are not released on their own: they wait under **Unreleased** for the next release.
 
 Each release is deployed to the live site, tagged in git (for example `v1.1.0`) and listed on the [GitHub releases page](https://github.com/Sarthak125/Pit-wall/releases). How each feature works today is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- README: badges for the latest release and the deploy status, and documentation-only changes now wait for the next release instead of getting their own version.
 
 ## [1.0.1] - 2026-11-29
 
