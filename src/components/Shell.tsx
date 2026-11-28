@@ -7,6 +7,8 @@ import { openf1 } from '../api/openf1';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { href, useRouteParam, type Route } from '../lib/router';
 import { getSettings, updateSettings, useSettings } from '../lib/settings';
+import { AccountMenu } from './AccountMenu';
+import { useAccount } from '../lib/account';
 import { CalendarIcon, DashIcon, GearIcon, HelmetIcon, HelpIcon, RefreshIcon, StarIcon, TimerIcon, TrophyIcon } from './Icons';
 
 const NAV: { route: Route; label: string; short?: string; icon: () => ReactNode }[] = [
@@ -47,6 +49,8 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
   const qc = useQueryClient();
   const fetching = useIsFetching();
   // The year "current" stands for comes from the calendar itself: around New Year it can differ from today's year.
+  const account = useAccount();
+  const isAdmin = account.status === 'signed-in' && account.role !== 'user';
   const year = Number(calendar.data?.[0]?.season) || new Date().getFullYear();
   const seasons = ['current', ...Array.from({ length: 4 }, (_, i) => String(year - 1 - i))];
 
@@ -65,8 +69,13 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
               {n.route === 'live' && live && <span className={`live-dot on`} aria-label="Session live" />}
             </a>
           ))}
+          {isAdmin && (
+            <a href={href('admin')} aria-current={route === 'admin' ? 'page' : undefined}>
+              Admin
+            </a>
+          )}
         </nav>
-        <div className="topbar-tools">
+        <div className={`topbar-tools${account.status === 'signed-in' ? ' signed-in' : ''}`}>
           <label className="field">
             <span className="field-label">Season</span>
             <select className="select" aria-label="Season" value={season} onChange={(e) => updateSettings({ season: e.target.value })}>
@@ -88,9 +97,10 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
           <a className="icon-btn help-btn" href={href('help')} aria-label="How to use Pit Wall" title="How to use Pit Wall" aria-current={route === 'help' ? 'page' : undefined}>
             <HelpIcon />
           </a>
-          <a className="icon-btn" href={href('settings')} aria-label="Settings" aria-current={route === 'settings' ? 'page' : undefined}>
+          <a className="icon-btn settings-btn" href={href('settings')} aria-label="Settings" aria-current={route === 'settings' ? 'page' : undefined}>
             <GearIcon />
           </a>
+          <AccountMenu />
         </div>
       </header>
 

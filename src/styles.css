@@ -1309,3 +1309,21 @@ html { zoom: 1.1; }
 .notice-preview { margin: 4px 0 0; }
 .admin-sub { margin: 0 0 12px; }
 .admin-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Account button in the top bar (signed in: a round badge with your initial and a small panel) */
+.account-menu { position: relative; }
+.account-badge { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--raised); color: var(--text); font-weight: 700; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.account-badge:hover, .account-badge[aria-expanded='true'] { border-color: var(--accent); }
+.account-signin { min-height: 40px; white-space: nowrap; }
+.account-panel { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: min(300px, calc(100vw - 24px)); padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--card); box-shadow: 0 12px 32px rgba(0, 0, 0, .35); }
+.account-who { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 2px 4px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.account-who .role-badge { margin-left: 0; }
+.account-email { font-size: 14px; overflow-wrap: anywhere; }
+.account-panel ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.account-panel li a, .account-panel li button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; text-decoration: none; }
+.account-panel li a:hover, .account-panel li button:hover { background: var(--raised); }
+/* Phones: signed in, the badge takes the Settings button's place (Settings is in its panel). */
+@media (max-width: 599px) {
+  .topbar-tools.signed-in .settings-btn { display: none; }
+  .account-signin { display: none; }
+}

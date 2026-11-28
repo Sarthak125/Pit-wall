@@ -18,6 +18,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - **Sign-in is switched on:** Settings, Account lets you sign in by email link to keep your settings the same on every device. Pit Wall now has its own Supabase project, and the deploy uses its address and public key.
 - **Continue with Google:** sign in with a Google account as well as by email link. While Pit Wall's Google app is in testing, only listed test accounts can use it.
 - **Admin tools:** admins can post a short **site notice** shown at the top of every page (information or warning, for a set time or until removed), see a **usage** overview (accounts, new and active this week, most-followed drivers and teams) and **data health** (when Pit Wall's own data copies were last refreshed). The super admin can also **remove** a normal user's account after confirming. Needs `supabase/migrations/0003_admin_tools.sql` run once.
+- **Account button in the top bar:** **Sign in** when signed out; when signed in, a round badge with your initial opens a small menu with the account you are signed in as, your role, Settings, the Admin page (admins) and Sign out. Admins also get an **Admin** tab next to Drivers. On a phone the badge takes the Settings button's place.
 
 ### Changed
 

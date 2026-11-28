@@ -344,3 +344,53 @@ test('the super admin removes a normal user only after confirming', async ({ pag
   expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('the top bar shows Sign in, then your account badge with a menu; admins also get an Admin tab', async ({ page }, info) => {
+  const errors = await setUp(page, { signedIn: true });
+  await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }]);
+  await page.goto('#/');
+  const badge = page.getByRole('button', { name: 'Account: signed in as fan@example.com, Admin' });
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText('F');
+  if (info.project.name === 'laptop') {
+    await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toBeVisible();
+    await expect(page.locator('.topbar').getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  } else {
+    // On a phone the badge takes the Settings button's place; Settings is in its panel.
+    await expect(page.locator('.topbar').getByRole('link', { name: 'Settings', exact: true })).toBeHidden();
+  }
+  await badge.click();
+  await expect(badge).toHaveAttribute('aria-expanded', 'true');
+  const panel = page.locator('.account-panel');
+  await expect(panel).toContainText('Signed in as');
+  await expect(panel).toContainText('fan@example.com');
+  await expect(panel).toContainText('Admin');
+  const res = await new AxeBuilder({ page }).include('.topbar').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(badge).toBeFocused();
+  await badge.click();
+  await panel.getByRole('link', { name: 'Admin page' }).click();
+  await expect(page).toHaveURL(/#\/admin$/);
+  await expect(panel).toHaveCount(0);
+  await badge.click();
+  await panel.getByRole('button', { name: 'Sign out' }).click();
+  await expect(badge).toHaveCount(0);
+  if (info.project.name === 'laptop') {
+    await expect(page.locator('.topbar').getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('a normal user gets the badge but no Admin tab', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  await fakeSupabase(page);
+  await page.goto('#/');
+  await expect(page.getByRole('button', { name: 'Account: signed in as fan@example.com' })).toBeVisible();
+  await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Account: signed in as fan@example.com' }).click();
+  await expect(page.locator('.account-panel').getByRole('link', { name: 'Admin page' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
