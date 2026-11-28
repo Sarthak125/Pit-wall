@@ -73,11 +73,19 @@ describe('team of the weekend', () => {
     expect(teamOfWeekend(snaps, 3)?.picks ?? []).toEqual([]);
   });
   it('breaks ties by points scored that weekend', () => {
-    const card = (id: string, overall: number, points: number) => ({ driverId: id, overall, points, pos: 1 }) as unknown as CardData;
+    const card = (id: string, overall: number, points: number, starts = 3) => ({ driverId: id, overall, points, pos: 1, starts }) as unknown as CardData;
     const s: CardSnapshot[] = [
       { round: 1, race: 'A', cards: { a: card('a', 50, 10), b: card('b', 50, 10) } },
-      { round: 2, race: 'B', cards: { a: card('a', 52, 12), b: card('b', 52, 30) } },
+      { round: 2, race: 'B', cards: { a: card('a', 52, 12, 4), b: card('b', 52, 30, 4) } },
     ];
     expect(teamOfWeekend(s)!.picks.map((p) => p.card.driverId)).toEqual(['b', 'a']);
+  });
+  it('leaves out a driver who did not race that weekend, even if their rating rose', () => {
+    const card = (id: string, overall: number, starts: number) => ({ driverId: id, overall, points: 0, pos: 1, starts }) as unknown as CardData;
+    const s: CardSnapshot[] = [
+      { round: 1, race: 'A', cards: { raced: card('raced', 50, 3), reserve: card('reserve', 30, 3) } },
+      { round: 2, race: 'B', cards: { raced: card('raced', 51, 4), reserve: card('reserve', 35, 3) } },
+    ];
+    expect(teamOfWeekend(s)!.picks.map((p) => p.card.driverId)).toEqual(['raced']);
   });
 });

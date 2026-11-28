@@ -296,7 +296,8 @@ export interface TeamOfWeekend {
 
 /**
  * The five drivers whose overall rating rose most after a round (ties: more points that weekend, then the better
- * championship position). Drivers need a rating both before and after, so the first rounds of a season have none.
+ * championship position). Only drivers who started that round count, and they need a rating both before and after,
+ * so the first rounds of a season have none.
  */
 export function teamOfWeekend(snapshots: CardSnapshot[], round: number | null = null): TeamOfWeekend | null {
   const at = round == null ? snapshots.length - 1 : snapshots.findIndex((s) => s.round === round);
@@ -307,6 +308,8 @@ export function teamOfWeekend(snapshots: CardSnapshot[], round: number | null = 
   for (const c of Object.values(now.cards)) {
     const b = before.cards[c.driverId];
     if (c.overall == null || b?.overall == null) continue;
+    // Only drivers who raced this weekend: a rating can also move when others' results change the order of the field.
+    if (c.starts <= b.starts) continue;
     const rise = c.overall - b.overall;
     if (rise > 0) picks.push({ card: c, before: b.overall, rise, points: c.points - b.points });
   }
