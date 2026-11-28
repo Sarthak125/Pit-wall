@@ -21,7 +21,7 @@ const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(version), __APP_BUILD__: JSON.stringify(buildCode()) },
+  define: { __APP_VERSION__: JSON.stringify(version), __APP_BUILD__: JSON.stringify(buildCode()), __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()) },
   server: { host: true, port: 3030 },
   preview: { host: true, port: 3030 },
   plugins: [

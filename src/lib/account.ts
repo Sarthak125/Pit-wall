@@ -160,6 +160,37 @@ export async function setAdmin(target: string, makeAdmin: boolean): Promise<void
 
 export const MAX_ADMINS = 5;
 
+export interface UsageStats {
+  accounts: number;
+  new_7d: number;
+  active_7d: number;
+  synced: number;
+  drivers: { name: string; count: number }[];
+  teams: { name: string; count: number }[];
+}
+
+/** Counts for the Admin page's usage overview (admins only). No personal details, only totals and favourites. */
+export async function loadUsage(): Promise<UsageStats> {
+  if (!sb) throw new Error('Not signed in');
+  const { data, error } = await sb.rpc('admin_stats');
+  if (error) throw new Error(error.message);
+  return data as UsageStats;
+}
+
+/** Posts or replaces the site notice (admins only). An empty message removes it. */
+export async function postNotice(message: string, tone: 'info' | 'warning', expiresAt: string | null): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('set_site_notice', { message, tone, expires_at: expiresAt });
+  if (error) throw new Error(error.message);
+}
+
+/** Removes a normal user's account and saved settings (super admin only; the server enforces who can be removed). */
+export async function removeMember(target: string): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('admin_delete_user', { target });
+  if (error) throw new Error(error.message);
+}
+
 // ---------- Sync ----------
 
 interface Meta {

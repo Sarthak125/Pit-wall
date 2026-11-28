@@ -30,13 +30,15 @@ interface Server {
   row: { data: unknown; updated_at: string } | null;
   saves: unknown[];
   calls: string[];
+  notice: { message: string; tone: string; expires_at: string | null; updated_at: string } | null;
+  posts: unknown[];
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
 async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member['role'] = 'user', members: Member[] = []): Promise<Server> {
-  const s: Server = { row, saves: [], calls: [], role, members };
+  const s: Server = { row, saves: [], calls: [], role, members, notice: null, posts: [] };
   let n = 0;
   await page.route(`${SB}/**`, async (route) => {
     const req = route.request();
@@ -70,6 +72,26 @@ async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member[
       m.role = make_admin ? 'admin' : 'user';
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     }
+    if (url.pathname === '/rest/v1/site_notice' && req.method() === 'GET') return json(route, s.notice ? [s.notice] : []);
+    if (url.pathname === '/rest/v1/rpc/set_site_notice') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      const body = req.postDataJSON() as { message: string; tone: string; expires_at: string | null };
+      s.posts.push(body);
+      s.notice = body.message ? { ...body, updated_at: new Date(Date.parse('2026-11-22T08:00:00Z') + s.posts.length * 1000).toISOString() } : null;
+      return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    }
+    if (url.pathname === '/rest/v1/rpc/admin_stats') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      return json(route, { accounts: s.members.length, new_7d: 2, active_7d: 3, synced: 4, drivers: [{ name: 'Max Verstappen', count: 3 }, { name: 'Lando Norris', count: 1 }], teams: [{ name: 'Ferrari', count: 2 }] });
+    }
+    if (url.pathname === '/rest/v1/rpc/admin_delete_user') {
+      const { target } = req.postDataJSON() as { target: string };
+      if (s.role !== 'super_admin') return json(route, { message: 'only the super admin can remove accounts', code: 'P0001' }, 400);
+      const m = s.members.find((x) => x.user_id === target);
+      if (!m || m.role !== 'user') return json(route, { message: 'make this person a normal user before removing the account', code: 'P0001' }, 400);
+      s.members = s.members.filter((x) => x !== m);
+      return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    }
     if (url.pathname === '/auth/v1/otp') return json(route, {});
     if (url.pathname === '/auth/v1/token') return json(route, session());
     if (url.pathname === '/auth/v1/user') return json(route, USER);
@@ -101,12 +123,12 @@ async function setUp(page: Page, opts: { signedIn?: boolean; settings?: object; 
 const card = (page: Page) => page.locator('section[aria-labelledby="account-h"]');
 const future = AT.getTime() + 6 * 24 * 3600_000;
 
-test('signed out: nothing is sent to the account service until you ask for a link', async ({ page }) => {
+test('signed out: nothing is sent to the account service until you ask for a link (apart from reading the site notice)', async ({ page }) => {
   const errors = await setUp(page);
   const server = await fakeSupabase(page);
   await page.goto('#/settings');
   await expect(card(page)).toContainText('Optional. Sign in');
-  expect(server.calls).toEqual([]);
+  await expect.poll(() => server.calls).toEqual(['GET /rest/v1/site_notice']);
   await card(page).getByLabel('Email').fill('fan@example.com');
   await card(page).getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(card(page)).toContainText('Check fan@example.com for a sign-in link');
@@ -224,8 +246,8 @@ test('an admin sees the accounts but cannot change roles', async ({ page }) => {
   await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }, member(2)]);
   await page.goto('#/admin');
   await expect(page.locator('main')).toContainText('3 accounts · 1 of 5 admins');
-  await expect(page.locator('main')).toContainText('Only the super admin can change who is an admin.');
-  await expect(page.getByRole('button', { name: /Make admin|Remove admin/ })).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('only the super admin can change admins or remove accounts');
+  await expect(page.getByRole('button', { name: /Make admin|Remove admin|Remove account/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -238,5 +260,87 @@ test('a normal user, or someone signed out, gets no Admin page', async ({ page }
   await page.goto('#/admin');
   await expect(page.locator('main')).toContainText('This page is for Pit Wall admins.');
   expect(server.calls).not.toContain('POST /rest/v1/rpc/admin_list_users');
+  expect(errors).toEqual([]);
+});
+
+const AN_HOUR_AGO = new Date(AT.getTime() - 3600_000).toISOString();
+
+/** The data copies' manifests, as the live site would serve them (the test build has none). */
+async function fakeCopies(page: Page) {
+  await page.route(/\/data\/(jolpica|openf1|photos)\/manifest\.json/, (route) => {
+    const which = /\/data\/(\w+)\//.exec(route.request().url())![1];
+    const at = which === 'photos' ? new Date(AT.getTime() - 20 * 3600_000).toISOString() : AN_HOUR_AGO;
+    return json(route, which === 'jolpica' ? { generatedAt: AN_HOUR_AGO, dataFrom: AN_HOUR_AGO } : { generatedAt: at });
+  });
+}
+
+const notice = (page: Page) => page.locator('.site-notice').first();
+
+test('everyone sees the site notice, and hiding it lasts until a new one is posted', async ({ page }) => {
+  const errors = await setUp(page);
+  const server = await fakeSupabase(page);
+  server.notice = { message: 'Live timing may be delayed today.', tone: 'warning', expires_at: null, updated_at: '2026-11-22T07:00:00Z' };
+  await page.goto('#/');
+  await expect(notice(page)).toContainText('Live timing may be delayed today.');
+  await expect(notice(page)).toHaveAttribute('role', 'alert');
+  await notice(page).getByRole('button', { name: 'Hide this notice' }).click();
+  await expect(page.locator('.site-notice')).toHaveCount(0);
+  await page.reload();
+  await expect.poll(() => server.calls.filter((c) => c === 'GET /rest/v1/site_notice').length).toBeGreaterThan(1);
+  await expect(page.locator('.site-notice')).toHaveCount(0);
+  server.notice = { message: 'Live timing is back to normal.', tone: 'info', expires_at: null, updated_at: '2026-11-22T07:30:00Z' };
+  await page.reload();
+  await expect(notice(page)).toContainText('Live timing is back to normal.');
+  expect(errors).toEqual([]);
+});
+
+test('an admin posts and removes the site notice, and sees usage and data health', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  const server = await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }, member(2)]);
+  await fakeCopies(page);
+  await page.goto('#/admin');
+  const usage = page.locator('section[aria-labelledby="usage-h"]');
+  await expect(usage).toContainText('Accounts3');
+  await expect(usage).toContainText('Max Verstappen3 accounts');
+  const health = page.locator('section[aria-labelledby="health-h"]');
+  await expect(health.getByRole('row', { name: /Jolpica copy/ })).toContainText('Up to date');
+  await expect(health.getByRole('row', { name: /Jolpica copy/ })).toContainText('1 hour ago');
+  await expect(health.getByRole('row', { name: /Driver photos/ })).toContainText('Out of date');
+  const card = page.locator('section[aria-labelledby="notice-h"]');
+  await expect(card).toContainText('No notice is showing.');
+  await card.getByLabel('New notice').fill('Live timing may be delayed today.');
+  await card.getByLabel('Type').selectOption('warning');
+  await card.getByLabel('Show for').selectOption('6h');
+  await card.getByRole('button', { name: 'Post notice' }).click();
+  await expect(card).toContainText('Posted.');
+  const post = server.posts.at(-1) as { message: string; tone: string; expires_at: string };
+  expect([post.message, post.tone]).toEqual(['Live timing may be delayed today.', 'warning']);
+  // Six hours from the (test) clock, give or take the second the clicks took.
+  expect(Math.abs(Date.parse(post.expires_at) - (AT.getTime() + 6 * 3600_000))).toBeLessThan(5_000);
+  await expect(notice(page)).toContainText('Live timing may be delayed today.');
+  await expect(card).toContainText('Showing now (warning');
+  const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  await card.getByRole('button', { name: 'Remove notice' }).click();
+  await expect(card).toContainText('Notice removed.');
+  await expect(page.locator('.site-notice:not(.notice-preview)')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('the super admin removes a normal user only after confirming', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  const server = await fakeSupabase(page, null, 'super_admin', [{ ...member(0, 'super_admin'), email: 'fan@example.com' }, member(1, 'admin'), member(2)]);
+  await fakeCopies(page);
+  await page.goto('#/admin');
+  await expect(page.locator('main')).toContainText('3 accounts · 1 of 5 admins');
+  await expect(page.getByRole('button', { name: 'Remove account: person1@example.com' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove account: person2@example.com' }).click();
+  await expect(page.locator('main')).toContainText('Remove person2@example.com and their saved settings? This cannot be undone.');
+  expect(server.calls).not.toContain('POST /rest/v1/rpc/admin_delete_user');
+  await page.getByRole('group', { name: 'Remove account: person2@example.com' }).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.locator('main')).toContainText('person2@example.com was removed.');
+  await expect(page.locator('main')).toContainText('2 accounts · 1 of 5 admins');
+  const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
   expect(errors).toEqual([]);
 });

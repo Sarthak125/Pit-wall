@@ -9,6 +9,7 @@ import { Toasts } from './components/Toasts';
 import { startReminders } from './lib/reminders';
 import { UpdateBanner } from './components/UpdateBanner';
 import { SlowNotice } from './components/SlowNotice';
+import { SiteNoticeBar } from './components/SiteNoticeBar';
 import { useAlertWatcher } from './hooks/useFavourite';
 import { useRoute, useRouteParam } from './lib/router';
 import { useResolvedTheme } from './lib/theme';
@@ -49,6 +50,7 @@ export default function App() {
 
   return (
     <Shell route={route} live={live}>
+      <SiteNoticeBar />
       <SlowNotice />
       {/* One boundary keyed by page, so a page still loading never leaves the previous one on screen. */}
       <Suspense fallback={<Loading rows={8} />} key={`${route}:${theme}`}>

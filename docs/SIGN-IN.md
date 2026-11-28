@@ -32,9 +32,18 @@ For local work, copy `.env.example` to `.env.local` and fill in the same values.
 
 Everyone who signs in is a normal user. On top of that there is exactly one **super admin** and up to **5 admins**, set up by [`supabase/migrations/0002_roles.sql`](../supabase/migrations/0002_roles.sql) (run it after `0001`). The database enforces all of this, not just the app: the public key cannot write roles, only one super admin can exist, a sixth admin is refused, and the super admin account cannot be deleted from the app.
 
-- **Super admin:** sees the Admin page (Settings, Account, Open the Admin page) with every account's email, role, join date and last sign-in, and can make people admins or normal users again.
-- **Admins:** see the same list but cannot change roles. Nothing else in the app is admin-only yet.
+- **Super admin:** everything admins can do, plus making people admins or normal users again, and removing a normal user's account (their sign-in and saved settings) after a confirmation. To remove an admin, make them a normal user first.
+- **Admins:** the Admin page (Settings, Account, Open the Admin page): the site notice, the usage overview, data health and the list of accounts (email, role, join date, last sign-in). They cannot change roles or remove accounts.
 - **Users:** no Admin page.
+
+### Admin tools
+
+Set up by [`supabase/migrations/0003_admin_tools.sql`](../supabase/migrations/0003_admin_tools.sql) (run it after `0002`, once, in the SQL editor). Until it is run, the Admin page still lists accounts, but the notice, usage and remove buttons answer with an error.
+
+- **Site notice:** one short message (up to 280 characters) at the top of every page, for everyone, signed in or not: information or warning, for 6 hours, a day, 3 days, a week or until removed. People can hide it; a new or changed notice shows again. Visitors' browsers check for it every ten minutes or so with the public key, which can read only the message, type and times, not who posted it.
+- **Usage:** number of accounts, new and signed-in accounts in the last 7 days, accounts with saved settings, and the five most-followed drivers and teams. Totals only; people who use Pit Wall without an account are not counted (Pit Wall has no visitor tracking).
+- **Data health:** when Pit Wall's own copies (Jolpica, the OpenF1 backup and driver photos) were last refreshed, marked up to date (within 4 hours), behind (up to 12) or out of date, plus when the running app was built. These files are public, so this part needs no database access. **Refresh the copies on GitHub** opens the deploy job, where someone with write access to the repository chooses **Run workflow**; the app cannot start it, as that would need a GitHub key in the page.
+- **Remove account** (super admin only): deletes a normal user's sign-in and saved settings, after a confirmation. It cannot remove the super admin, an admin, or your own account.
 
 To make yourself the super admin: sign in to Pit Wall once so your account exists, then run this in the Supabase SQL editor with your own address (it is deliberately not stored in this repository):
 

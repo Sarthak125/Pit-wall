@@ -1284,3 +1284,27 @@ html { zoom: 1.1; }
 .q-proj-item.now { border-color: color-mix(in srgb, var(--amber) 55%, transparent); }
 .q-proj-item.now .q-proj-kind { color: var(--amber); }
 .q-proj-item.rule { opacity: 1; }
+
+/* Site notice from the admins (top of every page) */
+.site-notice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px 10px 14px; border: 1px solid var(--blue-line); background: var(--blue-bg-2); color: var(--text); border-radius: 10px; font-size: 14px; line-height: 1.5; margin-bottom: 12px; }
+.site-notice.warning { border-color: var(--amber-line); background: var(--amber-bg-2); }
+.site-notice-label { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-soft); padding-top: 2px; }
+.site-notice.warning .site-notice-label { color: var(--amber); }
+.site-notice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.site-notice-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: -3px -4px -3px 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.site-notice-close:hover { background: var(--line-soft); color: var(--text); }
+@media (max-width: 600px) { .site-notice { flex-wrap: wrap; } .site-notice-label { width: 100%; padding-top: 0; } .site-notice-text { flex-basis: calc(100% - 40px); } }
+
+/* Admin page tools */
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.admin-grid .stat { border: 1px solid var(--line); border-radius: 10px; }
+.admin-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.admin-lists h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+.admin-lists ol { margin: 0; padding-left: 20px; }
+.admin-lists li { padding: 3px 0; }
+.admin-lists li span { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-left: 6px; }
+.notice-form textarea { width: 100%; min-height: 72px; resize: vertical; font: inherit; }
+.notice-form .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.notice-preview { margin: 4px 0 0; }
+.admin-sub { margin: 0 0 12px; }
+.admin-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
