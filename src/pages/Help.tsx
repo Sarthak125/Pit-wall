@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Footer } from '../components/Shell';
 import { href } from '../lib/router';
 import { TYRE } from '../lib/teams';
+import { cloudEnabled } from '../lib/cloudConfig';
 
 const SECTIONS = [
   { id: 'start', label: 'Getting started' },
@@ -246,11 +247,17 @@ export function Help() {
           <dd>All times are in your device's time zone. Weather days use the circuit's local date.</dd>
           <dt>Do I need an account?</dt>
           <dd>
-            No. An OpenF1 token (from its paid supporter plan) is optional and goes in Settings. It is stored only on this device and sent only to
+            No. Everything works without one.{' '}
+            {cloudEnabled() && 'Signing in (Settings, Account, by email link) is optional and only keeps your settings the same on every device. '}
+            An OpenF1 token (from its paid supporter plan) is also optional and goes in Settings. It is stored only on this device and sent only to
             OpenF1.
           </dd>
           <dt>Where are my settings saved?</dt>
-          <dd>Only on this device, in the browser. Each phone or laptop keeps its own favourites and settings.</dd>
+          <dd>
+            {cloudEnabled()
+              ? 'In the browser on this device. If you sign in, your favourite driver and team, alerts, track map, spoiler-free mode, theme and session reminders are also saved with your account and follow you to your other devices. The OpenF1 token, request limit, device notifications and TV delay always stay on each device.'
+              : 'Only on this device, in the browser. Each phone or laptop keeps its own favourites and settings.'}
+          </dd>
           <dt>Is the Android app safe to install?</dt>
           <dd>
             It is built from this project's own code and only opens this website. Android warns about any app from outside the Play Store; only
