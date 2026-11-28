@@ -12,6 +12,12 @@ Each release is deployed to the live site, tagged in git (for example `v1.1.0`) 
 
 Nothing yet.
 
+## [1.0.1] - 2026-11-29
+
+### Changed
+
+- Releases are now published automatically: after each successful deploy, a GitHub workflow tags every new version in this changelog and publishes it on the releases page with these notes, and deletes branches that are already merged into `main`. Nothing changes in the app itself.
+
 ## [1.0.0] - 2026-11-29
 
 The first numbered release: everything Pit Wall did up to 29 November 2026. Before this the app was deployed continuously without version numbers, so the changes below are not dated or split into earlier releases. Newest first.
@@ -118,5 +124,6 @@ The first numbered release: everything Pit Wall did up to 29 November 2026. Befo
   - Rate-limit waits are capped, so a page never stalls.
 - **Readability:** larger text on all screens.
 
-[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Sarthak125/Pit-wall/releases/tag/v1.0.0

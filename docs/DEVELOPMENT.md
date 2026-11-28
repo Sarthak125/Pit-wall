@@ -74,13 +74,13 @@ How a change goes out:
 
 1. On its branch, the change is described under **[Unreleased]** in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
 2. When it is deployed, **[Unreleased]** becomes a new numbered section with the date (for example `## [1.1.0] - 2026-12-01`), and `version` in `package.json` is set to match. The compare links at the bottom of the changelog are updated.
-3. After the deploy passes, the commit on `main` is tagged (`v1.1.0`) and published as a GitHub release with the same notes, on the [releases page](https://github.com/Sarthak125/Pit-wall/releases).
+3. After the deploy passes, the **Release** workflow (`.github/workflows/release.yml`, running `scripts/release.mjs`) tags the version (`v1.1.0`) and publishes it as a GitHub release with the changelog section as its notes, on the [releases page](https://github.com/Sarthak125/Pit-wall/releases). Each tag points at the last commit on `main` that had that version in `package.json`. The same workflow deletes branches that are fully merged into `main` (never `main` itself or an unmerged branch). It can also be started by hand from the Actions tab.
 
 Settings, About shows the version the app was built from (`__APP_VERSION__`, set from `package.json` in `vite.config.ts`), with a link to the changelog.
 
 ## Claude Code settings
 
-`.claude/settings.json` lets Claude Code delete branches on GitHub (`git push origin --delete <branch>`) without asking each time. Pit Wall's rule for that: once a change has been deployed, the branch it came from is deleted; a branch that has not been merged into `main` is only deleted when the owner asks.
+`.claude/settings.json` allows `git push origin --delete <branch>` without a prompt. Cloud sessions cannot delete branches or publish releases themselves, so the Release workflow does both after each deploy (see [Releases](#releases)). A branch that has not been merged into `main` is only deleted when the owner asks.
 
 ## Project layout
 
