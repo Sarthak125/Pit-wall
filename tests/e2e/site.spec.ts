@@ -781,6 +781,15 @@ test('team cards: every team in championship order, with ratings and its drivers
   await expect(cards.first().locator('.dc-duo figure')).toHaveCount(2);
   await expect(cards.first().locator('.dc-duo figcaption').first()).toContainText(/pts/);
   await expect(page.getByText('How team ratings work')).toBeVisible();
+  // Nothing overlaps: the wins, podiums and poles pills on the front, and each driver's line on the back.
+  const pills = await cards.first().locator('.dc-front .dc-form i').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right]));
+  for (let i = 1; i < pills.length; i++) expect(pills[i][0]).toBeGreaterThanOrEqual(pills[i - 1][1]);
+  await cards.first().locator('.dc-front .dc-turn').click();
+  const row = cards.first().locator('.dc-back .dc-team-row').first();
+  await expect(row).toContainText(/starts?\s*\d+ pts$/);
+  const parts = await row.locator(':scope > *').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.right, r.height]));
+  for (let i = 1; i < parts.length; i++) expect(parts[i][0]).toBeGreaterThanOrEqual(parts[i - 1][1]);
+  expect(Math.max(...parts.map((p) => p[2]))).toBeLessThan(30);
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

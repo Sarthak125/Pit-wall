@@ -1378,8 +1378,12 @@ html { zoom: 1.1; }
 .dc-team-name b { font-size: 11cqw; line-height: .95; }
 .dc-team-drivers { position: absolute; z-index: 4; right: 5cqw; top: 6cqw; display: flex; flex-direction: column; align-items: flex-end; gap: 1.4cqw; font: 700 4.6cqw/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; color: #fff; text-shadow: 0 .4cqw 1.6cqw rgba(0,0,0,.6); }
 .dc-team-drivers small { display: block; font: 500 3.2cqw/1.2 var(--mono); color: rgba(255,255,255,.75); text-transform: none; text-align: right; }
-.dc-team-row { grid-template-columns: 1fr auto auto; gap: 2cqw; }
+.dc-duel .dc-row.dc-team-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 3cqw; }
+.dc-duel .dc-row.dc-team-row > * { white-space: nowrap; }
+.dc-duel .dc-row.dc-team-row b:first-child { overflow: hidden; text-overflow: ellipsis; }
 .dc-team-row span { color: var(--muted); font-size: 3.2cqw; }
+/* Team cards: the wins, podiums and poles pills hold longer text than a result like P20. */
+.dc-teamcard .dc-form i { flex: none; padding: 0 1.6cqw; white-space: nowrap; }
 .dc-howto-details { margin: 0 0 16px; font-size: 13px; color: var(--text-2); }
 .dc-howto-details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .dc-howto-details dt { font-weight: 600; margin-top: 6px; }
