@@ -5,7 +5,7 @@ import { WikiAbout } from './WikiAbout';
 import { useDriverCards } from '../hooks/useDriverCards';
 import { useDriverStandings } from '../hooks/useSeason';
 import { StarIcon } from './Icons';
-import { compareRows, ratingTier, shortRace, STAT_LABELS, statFigure, type CardData, type CardSnapshot } from '../lib/driverCards';
+import { compareRows, ratingTier, shortRace, STAT_LABELS, statFigure, teamOfWeekend, type CardData, type CardSnapshot } from '../lib/driverCards';
 import { driverHref } from '../lib/router';
 import { setFavorite, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
@@ -26,30 +26,53 @@ function Silhouette() {
   );
 }
 
-/** Championship position after each round, as a small line chart for the back of a card. */
-function Trend({ points, colour }: { points: [number, number][]; colour: string }) {
-  if (points.length < 2) return <p>The chart appears once there are two rounds.</p>;
+/** Championship position (or overall rating) after each round, as a small line chart for the back of a card. */
+export function Trend({ points, colour, kind = 'pos' }: { points: [number, number][]; colour: string; kind?: 'pos' | 'rating' }) {
+  if (points.length < 2) return <p>The chart appears once there are two rounds{kind === 'rating' ? ' with a rating' : ''}.</p>;
   const W = 260, H = 96;
-  const maxPos = Math.max(6, ...points.map((p) => p[1]));
+  const rating = kind === 'rating';
+  const values = points.map((p) => p[1]);
+  const lo = rating ? Math.max(1, Math.floor((Math.min(...values) - 4) / 5) * 5) : 1;
+  const hi = rating ? Math.min(99, Math.ceil((Math.max(...values) + 4) / 5) * 5) : Math.max(6, ...values);
   const x0 = points[0][0], x1 = points[points.length - 1][0];
   const X = (r: number) => 32 + (x1 === x0 ? 0 : ((r - x0) / (x1 - x0)) * (W - 32 - 10));
-  const Y = (v: number) => 14 + ((v - 1) / (maxPos - 1)) * (H - 38);
+  // Position: P1 at the top. Rating: the highest at the top.
+  const Y = (v: number) => 14 + (rating ? (hi - v) / Math.max(1, hi - lo) : (v - 1) / Math.max(1, hi - 1)) * (H - 38);
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(' ');
   const last = points[points.length - 1];
+  const grid = rating ? [hi, Math.round((hi + lo) / 2), lo] : [1, Math.ceil(hi / 2), hi];
   return (
-    <svg className="dc-trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Championship position after each round, ending P${last[1]}`}>
-      {[1, Math.ceil(maxPos / 2), maxPos].map((g) => (
+    <svg className="dc-trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={rating ? `Overall rating after each round, ending at ${last[1]}` : `Championship position after each round, ending P${last[1]}`}>
+      {grid.map((g) => (
         <g key={g}>
           <line x1="30" x2={W - 8} y1={Y(g)} y2={Y(g)} stroke="rgba(255,255,255,.1)" />
-          <text x="2" y={Y(g) + 4} fontSize="11" fill="#8B95A5" fontFamily="JetBrains Mono, monospace">P{g}</text>
+          <text x="2" y={Y(g) + 4} fontSize="11" fill="#8B95A5" fontFamily="JetBrains Mono, monospace">{rating ? g : `P${g}`}</text>
         </g>
       ))}
       <path d={d} fill="none" stroke={colour} strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p) => <circle key={p[0]} cx={X(p[0])} cy={Y(p[1])} r="2.4" fill={colour} />)}
       <circle cx={X(last[0])} cy={Y(last[1])} r="5" fill={colour} stroke="#0A0C10" strokeWidth="2" />
       <text x="32" y={H - 3} fontSize="11" fill="#9AA4B2" fontFamily="JetBrains Mono, monospace">R{x0}</text>
-       <text x={W - 8} y={H - 3} fontSize="11" fill="#9AA4B2" textAnchor="end" fontFamily="JetBrains Mono, monospace">R{x1}</text>
+      <text x={W - 8} y={H - 3} fontSize="11" fill="#9AA4B2" textAnchor="end" fontFamily="JetBrains Mono, monospace">R{x1}</text>
     </svg>
+  );
+}
+
+/** The chart on the back of a card, switchable between championship position and overall rating. */
+export function BackChart({ pos, rating, colour }: { pos: [number, number][]; rating: [number, number][]; colour: string }) {
+  const [kind, setKind] = useState<'pos' | 'rating'>('pos');
+  return (
+    <div>
+      <div className="dc-chart-head">
+        <h4>{kind === 'pos' ? 'Championship position' : 'Overall rating'}</h4>
+        <div className="dc-chart-tabs" role="group" aria-label="Chart">
+          {(['pos', 'rating'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={(e) => { e.stopPropagation(); setKind(k); }}>{k === 'pos' ? 'Position' : 'Rating'}</button>
+          ))}
+        </div>
+      </div>
+      <Trend points={kind === 'pos' ? pos : rating} colour={colour} kind={kind} />
+    </div>
   );
 }
 
@@ -70,7 +93,11 @@ interface CardProps {
   prev?: CardData | null;
   /** Championship position after each round, for the back. */
   trend: [number, number][];
+  /** Overall rating after each round, for the back. */
+  ratingTrend?: [number, number][];
   photo?: DriverPhoto;
+  /** Team of the weekend: 'dotw' for the driver of the weekend, 'totw' for the other four. */
+  special?: 'dotw' | 'totw';
 }
 
 /**
@@ -78,14 +105,15 @@ interface CardProps {
  * and a back with the season's trend, best and lowest results and the head-to-head with the team-mate. Move over it to
  * tilt it; click, or use the turn button, to turn it over.
  */
-export function DriverCard({ card, prev, trend, photo }: CardProps) {
+export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special }: CardProps) {
   const [flipped, setFlipped] = useState(false);
   const flipRef = useRef<HTMLDivElement>(null);
   const colour = teamColour(card.teamId || card.team);
   const building = !card.ratings;
-  const rarity = building ? 'dc-building' : card.pos === 1 ? 'dc-gold' : card.pos <= 3 ? 'dc-silver' : '';
-  const rareLabel = building ? 'Building' : card.pos === 1 ? 'Leader' : card.pos <= 3 ? 'Top 3' : '';
+  const rarity = special === 'dotw' ? 'dc-gold dc-special' : special === 'totw' ? 'dc-totw-card dc-special' : building ? 'dc-building' : card.pos === 1 ? 'dc-gold' : card.pos <= 3 ? 'dc-silver' : '';
+  const rareLabel = special === 'dotw' ? 'Driver of the weekend' : special === 'totw' ? 'Team of the weekend' : building ? 'Building' : card.pos === 1 ? 'Leader' : card.pos <= 3 ? 'Top 3' : '';
   const overall = card.overall;
+  const ovrMove = overall != null && prev?.overall != null ? overall - prev.overall : 0;
 
   const turn = () => {
     const f = flipRef.current;
@@ -135,7 +163,14 @@ export function DriverCard({ card, prev, trend, photo }: CardProps) {
             <div className="dc-badge">
               {overall != null ? (
                 <>
-                  <div className="dc-ovr"><b className={TIER[ratingTier(overall)]} aria-label={`Overall rating ${overall}`}>{overall}</b><span>OVR</span></div>
+                  <div className="dc-ovr">
+                    <b className={TIER[ratingTier(overall)]} aria-label={`Overall rating ${overall}`}>{overall}</b><span>OVR</span>
+                    {ovrMove !== 0 && (
+                      <em className={`dc-ovr-move ${ovrMove > 0 ? 'dc-up' : 'dc-down'}`} title={`Overall rating ${ovrMove > 0 ? 'up' : 'down'} ${Math.abs(ovrMove)} since the previous round`}>
+                        {ovrMove > 0 ? '▲' : '▼'}{Math.abs(ovrMove)}
+                      </em>
+                    )}
+                  </div>
                   <div className="dc-meta">P{card.pos} · {card.points} {card.points === 1 ? 'pt' : 'pts'}</div>
                 </>
               ) : (
@@ -172,7 +207,7 @@ export function DriverCard({ card, prev, trend, photo }: CardProps) {
             <div className="dc-grain" />
             <div className="dc-bk">
               <h3>{card.family}</h3>
-              <div><h4>Championship position</h4><Trend points={trend} colour={colour} /></div>
+              <BackChart pos={trend} rating={ratingTrend} colour={colour} />
               <div className="dc-tiles">
                 <div className="dc-tile"><b>{card.best ? `P${card.best.pos}` : '-'}</b><span>{card.best ? `Best, ${shortRace(card.best.race)}` : 'No finish yet'}</span></div>
                 <div className="dc-tile"><b>{card.worst ? `P${card.worst.pos}` : '-'}</b><span>{card.worst ? `Lowest, ${shortRace(card.worst.race)}` : 'No finish yet'}</span></div>
@@ -237,7 +272,8 @@ function pick(snapshots: CardSnapshot[], round: number | null = null) {
   const last = snapshots[end];
   const prev = end > 0 ? snapshots[end - 1] : null;
   const trend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]).map((s) => [s.round, s.cards[id].pos]);
-  return { last, prev, trend };
+  const ratingTrend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]?.overall != null).map((s) => [s.round, s.cards[id].overall as number]);
+  return { last, prev, trend, ratingTrend };
 }
 
 /** Choose the round the cards are shown after; the latest by default. */
@@ -258,7 +294,7 @@ export function DriverCardSection({ season, driverId, wikiUrl, name }: { season:
   const { snapshots, isLoading } = useDriverCards(season);
   const photos = useDriverPhotos();
   const [round, setRound] = useState<number | null>(null);
-  const { last, prev, trend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
+  const { last, prev, trend, ratingTrend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
   const card = last?.cards[driverId];
   if (isLoading) return null;
   // A driver without a card still gets the Wikipedia text.
@@ -271,7 +307,7 @@ export function DriverCardSection({ season, driverId, wikiUrl, name }: { season:
         <div className="dc-toolbar" style={{ marginLeft: 'auto' }}><RoundPicker snapshots={snapshots} round={round} onChange={setRound} /></div>
       </div>
       <div className="dc-driver">
-        <DriverCard card={card} prev={prev?.cards[driverId]} trend={trend(driverId)} photo={photos[driverId]} />
+        <DriverCard card={card} prev={prev?.cards[driverId]} trend={trend(driverId)} ratingTrend={ratingTrend(driverId)} photo={photos[driverId]} />
         <div className="dc-side">
           {wikiUrl && <WikiAbout url={wikiUrl} heading={`About ${name}`} photo={false} bare />}
           <CardHowTo />
@@ -282,17 +318,45 @@ export function DriverCardSection({ season, driverId, wikiUrl, name }: { season:
 }
 
 /** Under a card: a link to the driver's page and the star to make them the favourite driver. */
-function CardActions({ code, given, family }: { code: string; given: string; family: string }) {
+function CardActions({ code, given, family, share = true }: { code: string; given: string; family: string; share?: boolean }) {
   const { favoriteDriver } = useSettings();
   const fav = favoriteDriver === code;
   const name = `${given} ${family}`;
   return (
     <div className="dc-actions">
       <a className="dc-profile" href={driverHref(code)}>Open {family} profile <span aria-hidden="true">→</span></a>
-      <button className="star-btn" aria-pressed={fav} aria-label={fav ? `Remove ${name} as favourite` : `Make ${name} your favourite`} onClick={() => setFavorite(code, name)}>
-        <StarIcon filled={fav} />
-      </button>
+      <span className="dc-actions-r">
+        {share && <ShareButton name={name} />}
+        <button className="star-btn" aria-pressed={fav} aria-label={fav ? `Remove ${name} as favourite` : `Make ${name} your favourite`} onClick={() => setFavorite(code, name)}>
+          <StarIcon filled={fav} />
+        </button>
+      </span>
     </div>
+  );
+}
+
+/** Shares the card above (in the same .dc-item) as an image, or saves it. */
+export function ShareButton({ name }: { name: string }) {
+  const [state, setState] = useState<'' | 'busy' | 'saved' | 'failed'>('');
+  const go = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const flip = e.currentTarget.closest('.dc-item')?.querySelector<HTMLElement>('.dc-flip');
+    if (!flip) return;
+    setState('busy');
+    try {
+      const { shareCard } = await import('../lib/shareCard');
+      const r = await shareCard(flip, name);
+      setState(r === 'saved' ? 'saved' : '');
+    } catch {
+      setState('failed');
+    }
+  };
+  return (
+    <>
+      <button className="icon-btn dc-share-btn" type="button" onClick={(e) => void go(e)} disabled={state === 'busy'} aria-label={`Share ${name}'s card as an image`} title="Share the card as an image">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12" /><path d="m7 8 5-5 5 5" /><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" /></svg>
+      </button>
+      {state && state !== 'busy' && <span className="dc-share-note" role="status">{state === 'saved' ? 'Image saved' : 'Could not make the image'}</span>}
+    </>
   );
 }
 
@@ -322,7 +386,7 @@ export function DriverCardGrid({ season }: { season: string }): ReactNode {
   const [sort, setSort] = useState<SortKey>('standing');
   const [team, setTeam] = useState('all');
   const [round, setRound] = useState<number | null>(null);
-  const { last, prev, trend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
+  const { last, prev, trend, ratingTrend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
   if (error) return <ErrorBox error={error} what="driver cards" />;
   if (isLoading) return <Loading rows={6} />;
   if (!last) return <Empty>Cards appear after the first race.</Empty>;
@@ -349,10 +413,11 @@ export function DriverCardGrid({ season }: { season: string }): ReactNode {
         <RoundPicker snapshots={snapshots} round={round} onChange={setRound} />
         <span className="muted" style={{ fontSize: 12 }}>After round {last.round}. Click a card to turn it over.</span>
       </div>
+      <TeamOfWeekendRow snapshots={snapshots} round={last.round} photos={photos} trend={trend} ratingTrend={ratingTrend} prev={prev} />
       <div className="dc-collection">
         {shown.map((c) => (
           <div className="dc-item" key={c.driverId}>
-            <DriverCard card={c} prev={prev?.cards[c.driverId]} trend={trend(c.driverId)} photo={photos[c.driverId]} />
+            <DriverCard card={c} prev={prev?.cards[c.driverId]} trend={trend(c.driverId)} ratingTrend={ratingTrend(c.driverId)} photo={photos[c.driverId]} />
             <CardActions code={c.code} given={c.given} family={c.family} />
           </div>
         ))}
@@ -369,7 +434,7 @@ export function DriverCompare({ season }: { season: string }): ReactNode {
   const photos = useDriverPhotos();
   const { favoriteDriver } = useSettings();
   const [round, setRound] = useState<number | null>(null);
-  const { last, prev, trend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
+  const { last, prev, trend, ratingTrend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
   const [chosen, setChosen] = useState<[string | null, string | null]>([null, null]);
   if (error) return <ErrorBox error={error} what="driver cards" />;
   if (isLoading) return <Loading rows={6} />;
@@ -391,7 +456,7 @@ export function DriverCompare({ season }: { season: string }): ReactNode {
         <span className="muted" style={{ fontSize: 12 }}>After round {last.round}.</span>
       </div>
       <div className="dc-compare-cards">
-        {[a, b].map((c) => <DriverCard key={c.driverId} card={c} prev={prev?.cards[c.driverId]} trend={trend(c.driverId)} photo={photos[c.driverId]} />)}
+        {[a, b].map((c) => <DriverCard key={c.driverId} card={c} prev={prev?.cards[c.driverId]} trend={trend(c.driverId)} ratingTrend={ratingTrend(c.driverId)} photo={photos[c.driverId]} />)}
       </div>
       <div className="scroll-x">
         <table className="dc-vs" aria-label={`${a.family} compared with ${b.family}`}>
@@ -409,5 +474,64 @@ export function DriverCompare({ season }: { season: string }): ReactNode {
       </div>
       <p className="muted" style={{ fontSize: 12, margin: '10px 0 0' }}>Each line shows the 1 to 99 rating in bold and the real figure beside it. Gold marks the higher rating. Ratings need three races.</p>
     </>
+  );
+}
+
+/**
+ * Team of the weekend: the five drivers whose overall rating rose most after the chosen round, the biggest riser as
+ * driver of the weekend. Shown above all the cards.
+ */
+function TeamOfWeekendRow({ snapshots, round, photos, trend, ratingTrend, prev }: {
+  snapshots: CardSnapshot[];
+  round: number;
+  photos: Record<string, DriverPhoto>;
+  trend: (id: string) => [number, number][];
+  ratingTrend: (id: string) => [number, number][];
+  prev: CardSnapshot | null;
+}) {
+  const t = teamOfWeekend(snapshots, round);
+  if (!t || !t.picks.length) return null;
+  return (
+    <section className="dc-totw" aria-labelledby="totw-h">
+      <div className="dc-totw-head">
+        <h2 className="h2 sm" id="totw-h">Team of the weekend</h2>
+        <span className="muted">{shortRace(t.race)}: the {t.picks.length === 1 ? 'driver' : `${t.picks.length} drivers`} whose overall rating rose most. The biggest riser is driver of the weekend.</span>
+      </div>
+      <div className="dc-totw-row">
+        {t.picks.map((p, i) => (
+          <div className="dc-item" key={p.card.driverId}>
+            <div className="dc-totw-why">
+              <b>{p.card.family}</b> <span className="dc-up">▲{p.rise}</span> <span className="muted">{p.before} to {p.card.overall} · {p.points} {p.points === 1 ? 'pt' : 'pts'} this weekend</span>
+            </div>
+            <DriverCard card={p.card} prev={prev?.cards[p.card.driverId]} trend={trend(p.card.driverId)} ratingTrend={ratingTrend(p.card.driverId)} photo={photos[p.card.driverId]} special={i === 0 ? 'dotw' : 'totw'} />
+            <CardActions code={p.card.code} given={p.card.given} family={p.card.family} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** For the Dashboard: the latest team of the weekend as a short list, linking to the cards. */
+export function TeamOfWeekendStrip({ season }: { season: string }) {
+  const { snapshots } = useDriverCards(season);
+  const t = teamOfWeekend(snapshots);
+  if (!t || !t.picks.length) return null;
+  return (
+    <section className="card" aria-labelledby="totw-dash">
+      <div className="card-head">
+        <h2 className="h2 sm" id="totw-dash">Team of the weekend</h2>
+        <span className="muted">{shortRace(t.race)}: biggest rating rises</span>
+        <a className="link" href="#/drivers" style={{ marginLeft: 'auto' }}>See the cards <span aria-hidden="true">→</span></a>
+      </div>
+      <ol className="totw-list">
+        {t.picks.map((p, i) => (
+          <li key={p.card.driverId} style={{ '--tc': teamColour(p.card.teamId || p.card.team) } as CSSProperties}>
+            <span className="totw-name"><b>{p.card.given} {p.card.family}</b>{i === 0 && <span className="totw-dotw">Driver of the weekend</span>}<span className="muted">{p.card.team}</span></span>
+            <span className="totw-num"><b>{p.card.overall}</b> <span className="dc-up">▲{p.rise}</span></span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

@@ -1344,3 +1344,47 @@ html { zoom: 1.1; }
 .sw-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .sw-note label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
 .log-detail { white-space: normal; overflow-wrap: anywhere; max-width: 360px; }
+
+/* Driver cards: rating change, chart switch, share, team of the weekend, team cards */
+.dc-badge .dc-ovr { position: relative; }
+.dc-ovr-move { font: 700 3.6cqw/1 var(--mono); font-style: normal; align-self: center; margin-left: .4cqw; text-shadow: none; }
+.dc-ovr-move.dc-up { color: var(--up); } .dc-ovr-move.dc-down { color: var(--down); }
+.dc-chart-head { display: flex; align-items: center; justify-content: space-between; gap: 2cqw; }
+.dc-chart-head h4 { margin: 0; }
+.dc-chart-tabs { display: flex; gap: 1cqw; }
+.dc-chart-tabs button { font: 600 3cqw/1 var(--body); padding: 1.2cqw 2.2cqw; border-radius: 999px; border: .3cqw solid rgba(255,255,255,.2); background: transparent; color: rgba(255,255,255,.75); cursor: pointer; min-height: 0; }
+.dc-chart-tabs button[aria-pressed='true'] { background: var(--tc); border-color: transparent; color: #fff; }
+.dc-actions-r { display: inline-flex; align-items: center; gap: 8px; }
+.dc-share-btn { width: 40px; height: 40px; color: var(--text-2); }
+.dc-share-note { font-size: 12px; color: var(--muted); }
+.dc-share-host { position: fixed; left: -10000px; top: 0; pointer-events: none; }
+.dc-share { display: flex; flex-direction: column; gap: 0; background: #0B0D10; padding: 14px 14px 0; border-radius: 22px; }
+.dc-share .dc-flip { cursor: default; transform: none !important; }
+.dc-share-strip { display: flex; flex-direction: column; gap: 2px; padding: 12px 4px 14px; font: 500 11px/1.4 var(--body); color: #9AA4B2; }
+.dc-share-strip b { font: 800 16px/1 var(--display); letter-spacing: .06em; color: #fff; }
+.dc-totw { margin: 4px 0 24px; padding: 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, #B8862B 55%, transparent); background: linear-gradient(180deg, color-mix(in srgb, #B8862B 14%, transparent), transparent 60%); }
+.dc-totw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 14px; }
+.dc-totw-head h2 { margin: 0; }
+.dc-totw-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 290px); gap: 22px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+.dc-totw-row .dc-item { scroll-snap-align: start; }
+.dc-totw-row .dc { max-width: 290px; }
+.dc-totw-why { width: 100%; max-width: 290px; margin-bottom: 8px; font-size: 13px; }
+.dc-totw-why .dc-up { color: var(--green); font-weight: 700; font-family: var(--mono); }
+.dc-face.dc-totw-card { --edge-a: #F8E3A0; --edge-b: #6B4E16; --foil: 0.11; }
+.dc-special .dc-rare { color: #1b1305; background: linear-gradient(135deg, #F8E3A0, #B8862B); border-color: transparent; white-space: normal; max-width: 30cqw; }
+.dc-teamcard .dc-ghost { font-size: 70cqw; }
+.dc-team-name b { font-size: 11cqw; line-height: .95; }
+.dc-team-drivers { position: absolute; z-index: 4; right: 5cqw; top: 6cqw; display: flex; flex-direction: column; align-items: flex-end; gap: 1.4cqw; font: 700 4.6cqw/1.1 var(--display); letter-spacing: .03em; text-transform: uppercase; color: #fff; text-shadow: 0 .4cqw 1.6cqw rgba(0,0,0,.6); }
+.dc-team-drivers small { display: block; font: 500 3.2cqw/1.2 var(--mono); color: rgba(255,255,255,.75); text-transform: none; text-align: right; }
+.dc-team-row { grid-template-columns: 1fr auto auto; gap: 2cqw; }
+.dc-team-row span { color: var(--muted); font-size: 3.2cqw; }
+.dc-howto-details { margin: 0 0 16px; font-size: 13px; color: var(--text-2); }
+.dc-howto-details summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.dc-howto-details dt { font-weight: 600; margin-top: 6px; }
+.dc-howto-details dd { margin: 0; color: var(--muted); }
+.totw-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.totw-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-left: 4px solid var(--tc); border-radius: 8px; background: var(--inset); }
+.totw-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.totw-dotw { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; color: #1b1305; background: linear-gradient(135deg, #F8E3A0, #B8862B); }
+.totw-num { font-family: var(--mono); white-space: nowrap; }
+.totw-num .dc-up { color: var(--green); }

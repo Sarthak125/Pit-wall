@@ -15,7 +15,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 - **Standings:** both championships with movement since the last race, ties explained, and what is still to play for.
 - **Calendar:** race-week board, timeline, month, week and upcoming views, session reminders and calendar files.
 - **Race and circuit pages:** results, race story, lap time and speed trace comparisons, race pace and tyre wear, pit stops, circuit history and weather.
-- **Drivers:** driver cards with ratings, a compare view, and a page for every driver and team.
+- **Drivers:** driver and team cards with ratings, Team of the weekend, card sharing as images, a compare view, and a page for every driver and team.
 - **Favourites:** a driver and a team followed across the app, with live alerts.
 - **Phone notifications:** session reminders, results and messages from Pit Wall on your lock screen, even when the app is closed (optional, no account needed).
 - **Watching later:** a TV delay to match your stream and a spoiler-free mode.

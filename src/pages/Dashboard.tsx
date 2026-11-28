@@ -39,6 +39,7 @@ import { trackStatus } from '../lib/raceControl';
 import { driverHref, href, raceHref, teamHref } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
+import { TeamOfWeekendStrip } from '../components/DriverCard';
 
 /** Approximate session lengths, used only to show Done / Live / Next labels. */
 const SESSION_MINUTES: Record<string, number> = { Race: 120, Sprint: 60 };
@@ -199,6 +200,8 @@ export function Dashboard() {
       )}
 
       {!spoilers.standingsHidden && <FavouriteStrip standings={drivers.data?.standings ?? []} races={results.data?.races ?? []} season={season} />}
+      {/* The latest team of the weekend (rating rises), hidden in spoiler-free mode like the standings. */}
+      {!spoilers.standingsHidden && <TeamOfWeekendStrip season={season} />}
       <TeamStrip teams={teams.data?.standings ?? []} drivers={drivers.data?.standings ?? []} races={results.data?.races ?? []} />
 
       <div className="row">

@@ -614,7 +614,8 @@ test('the Drivers page is a grid of cards that can be sorted and filtered by tea
   const errors = await setUp(page);
   await servePhotos(page);
   await page.goto('#/drivers');
-  const cards = page.getByTestId('driver-card');
+  // The main grid (Team of the weekend has its own row of cards above it).
+  const cards = page.locator('.dc-collection').getByTestId('driver-card');
   await expect(cards.first()).toBeVisible({ timeout: 40_000 });
   expect(await cards.count()).toBeGreaterThanOrEqual(20);
   // By standing the leader is first; by team, only that team's two cars remain.
@@ -627,7 +628,7 @@ test('the Drivers page is a grid of cards that can be sorted and filtered by tea
   expect(Number(first)).toBe(99);
   await page.getByLabel('Sort cards by').selectOption('standing');
   // Under the first card: a link to the driver's page, and the star that makes them the favourite.
-  const item = page.locator('.dc-item').first();
+  const item = page.locator('.dc-collection .dc-item').first();
   const link = item.getByRole('link', { name: /^Open .+ profile/ });
   await expect(link).toHaveAttribute('href', /#\/driver\/[A-Z]{3}$/);
   const star = item.getByRole('button', { name: /your favourite$/ });
@@ -647,7 +648,7 @@ test('the cards can be shown as they were after an earlier round', async ({ page
   const errors = await setUp(page);
   await servePhotos(page);
   await page.goto('#/drivers');
-  const cards = page.getByTestId('driver-card');
+  const cards = page.locator('.dc-collection').getByTestId('driver-card');
   await expect(cards.first()).toBeVisible({ timeout: 40_000 });
   const picker = page.getByLabel('Show cards after round');
   const latest = await picker.inputValue();
@@ -659,7 +660,7 @@ test('the cards can be shown as they were after an earlier round', async ({ page
   await expect(cards.first()).toBeVisible();
   await expect(page.locator('.dc-building-note').first()).toContainText('1 / 3');
   await picker.selectOption(latest);
-  await expect(page.locator('.dc-front .dc-meta').first()).toContainText('P1 ·');
+  await expect(cards.first().locator('.dc-front .dc-meta')).toContainText('P1 ·');
   await expect(page.locator('.dc-toolbar')).toContainText(`After round ${latest}.`);
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
@@ -722,6 +723,83 @@ test('in spoiler-free mode the Calendar board and timeline do not give away the 
   await expect(page.locator('.tl-item', { hasText: 'Las Vegas' })).toContainText('Hidden');
   // Earlier races are still shown.
   await expect(page.locator('.cb-strip a[title^="Round 20"]')).toHaveAttribute('title', /won by/);
+  expect(errors).toEqual([]);
+});
+
+test('driver cards: team of the weekend, rating change, the rating chart and sharing a card as an image', async ({ page }) => {
+  const errors = await setUp(page);
+  await servePhotos(page);
+  await page.goto('#/drivers');
+  const totw = page.locator('section[aria-labelledby="totw-h"]');
+  await expect(totw).toBeVisible({ timeout: 40_000 });
+  const picks = totw.getByTestId('driver-card');
+  const n = await picks.count();
+  expect(n).toBeGreaterThan(0);
+  expect(n).toBeLessThanOrEqual(5);
+  await expect(picks.first().locator('.dc-rare')).toHaveText('Driver of the weekend');
+  if (n > 1) await expect(picks.nth(1).locator('.dc-rare')).toHaveText('Team of the weekend');
+  // Each pick says how far its rating rose, biggest first.
+  const rises = (await totw.locator('.dc-totw-why .dc-up').allTextContents()).map((t) => Number(t.replace('▲', '')));
+  expect(rises.every((r) => r > 0)).toBe(true);
+  expect([...rises].sort((a, b) => b - a)).toEqual(rises);
+  // The driver of the weekend's card shows the same rise next to the overall rating.
+  await expect(picks.first().locator('.dc-ovr-move')).toHaveText(`▲${rises[0]}`);
+
+  // The back of a card switches between championship position and overall rating.
+  const item = page.locator('.dc-collection .dc-item').first();
+  await item.locator('.dc-front .dc-turn').click();
+  await item.getByRole('button', { name: 'Rating' }).click();
+  await expect(item.locator('.dc-back h4').first()).toHaveText('Overall rating');
+  await expect(item.locator('.dc-back svg.dc-trend')).toHaveAttribute('aria-label', /Overall rating after each round, ending at \d+/);
+  await item.locator('.dc-back .dc-turn').click();
+
+  // Sharing makes a PNG of the front of the card (saved here, as the test browser cannot share files).
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined }));
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), item.getByRole('button', { name: /^Share .+ card as an image$/ }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^pit-wall-[a-z-]+\.png$/);
+  const png = readFileSync(await file.path());
+  expect(png.subarray(1, 4).toString()).toBe('PNG');
+  expect(png.length).toBeGreaterThan(50_000);
+  await expect(item.getByRole('status')).toHaveText('Image saved');
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('team cards: every team in championship order, with ratings and its drivers', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.goto('#/drivers');
+  await page.getByRole('tab', { name: 'Teams' }).click();
+  const cards = page.getByTestId('team-card');
+  await expect(cards.first()).toBeVisible({ timeout: 40_000 });
+  expect(await cards.count()).toBeGreaterThanOrEqual(10);
+  await expect(cards.first().locator('.dc-front .dc-meta')).toContainText('P1 ·');
+  await expect(cards.nth(1).locator('.dc-front .dc-meta')).toContainText('P2 ·');
+  // Six ratings from 1 to 99, and the team's drivers by name.
+  const ratings = (await cards.first().locator('.dc-front .dc-cell .dc-r').allTextContents()).map(Number);
+  expect(ratings).toHaveLength(6);
+  expect(ratings.every((r) => r >= 1 && r <= 99)).toBe(true);
+  expect(await cards.first().locator('.dc-team-drivers span').count()).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText('How team ratings work')).toBeVisible();
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('the Dashboard shows the latest team of the weekend, but not in spoiler-free mode', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.goto('#/');
+  const strip = page.locator('section[aria-labelledby="totw-dash"]');
+  await expect(strip).toBeVisible({ timeout: 40_000 });
+  await expect(strip.locator('.totw-dotw')).toHaveText('Driver of the weekend');
+  await expect(strip.getByRole('link', { name: /See the cards/ })).toHaveAttribute('href', '#/drivers');
+  expect(errors).toEqual([]);
+});
+
+test('spoiler-free mode hides the team of the weekend on the Dashboard', async ({ page }) => {
+  const errors = await setUp(page, AFTER_RACE, { spoilerFree: true });
+  await page.goto('#/');
+  await expect(page.locator('main')).toContainText(/Next|Race|Session/, { timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  await expect(page.locator('section[aria-labelledby="totw-dash"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

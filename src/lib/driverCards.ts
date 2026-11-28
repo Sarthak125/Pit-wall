@@ -275,3 +275,41 @@ export function compareRows(a: CardData, b: CardData): CompareRow[] {
   });
   return rows;
 }
+
+/* ---------- Team of the weekend ---------- */
+
+export interface WeekendPick {
+  card: CardData;
+  /** Overall rating before this round and the change since. */
+  before: number;
+  rise: number;
+  /** Points scored this weekend (race and sprint). */
+  points: number;
+}
+
+export interface TeamOfWeekend {
+  round: number;
+  race: string;
+  /** Biggest risers first; the first is the driver of the weekend. Up to five, and only drivers whose rating rose. */
+  picks: WeekendPick[];
+}
+
+/**
+ * The five drivers whose overall rating rose most after a round (ties: more points that weekend, then the better
+ * championship position). Drivers need a rating both before and after, so the first rounds of a season have none.
+ */
+export function teamOfWeekend(snapshots: CardSnapshot[], round: number | null = null): TeamOfWeekend | null {
+  const at = round == null ? snapshots.length - 1 : snapshots.findIndex((s) => s.round === round);
+  if (at < 1) return null;
+  const now = snapshots[at];
+  const before = snapshots[at - 1];
+  const picks: WeekendPick[] = [];
+  for (const c of Object.values(now.cards)) {
+    const b = before.cards[c.driverId];
+    if (c.overall == null || b?.overall == null) continue;
+    const rise = c.overall - b.overall;
+    if (rise > 0) picks.push({ card: c, before: b.overall, rise, points: c.points - b.points });
+  }
+  picks.sort((x, y) => y.rise - x.rise || y.points - x.points || x.card.pos - y.card.pos);
+  return { round: now.round, race: now.race, picks: picks.slice(0, 5) };
+}

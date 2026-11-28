@@ -14,6 +14,10 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Added
 
+- **Team cards:** a **Teams** tab on the Drivers page with a card for every constructor: six stats rated against the other teams (points per round, qualifying, race finish, points finishes, reliability, driver pairing), an overall rating, the drivers and a back with the season chart.
+- **Team of the weekend:** above the driver cards, the five drivers whose rating rose most after the latest round, with a gold Driver of the weekend card; also on the Dashboard (hidden in spoiler-free mode).
+- **Share a card:** save or share any driver or team card as an image, marked as an unofficial Pit Wall rating.
+- **Rating movement:** the overall rating shows how much it moved since the previous round, and the back of a card can switch its chart to the overall rating across the season.
 - **Phone notifications:** in Settings, turn on reminders before sessions (races, qualifying or every session; 15, 30 or 60 minutes before), results when they are in (no names in spoiler-free mode) and messages from Pit Wall. They arrive like any app's notifications, even with Pit Wall closed, and need no account. Admins can send a message from the Admin page. Sent by a Supabase Edge Function on the free plan; set up once with [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 - **Knockout times in qualifying:** the Live Timing session bar shows the Q1 and Q2 cut-offs and the Q3 pole time: real once a part is over, live while it runs, and projected before it starts from the same places in the last qualifying at that circuit (labelled as a rough guide). It also shows the 107% time, the same figure Formula 1's timing gives. Checked against Lusail on 28 Nov 2026: at the start of Q2 it projected a Q2 cut-off of 1:23.418 and pole of 1:21.849; the real times were 1:23.127 and 1:21.695.
 - **Sign-in is switched on:** Settings, Account lets you sign in by email link to keep your settings the same on every device. Pit Wall now has its own Supabase project, and the deploy uses its address and public key.
