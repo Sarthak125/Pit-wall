@@ -244,7 +244,7 @@ Notes:
 
 - Tap the bell beside a session still to come (Dashboard weekend schedule, the Calendar board, and the Month tab's day panel and Upcoming list) to be reminded 15 minutes before it starts. The bell fills in amber when a reminder is on; tap it again to turn it off.
 - When it is time, Pit Wall shows a pop-up and, if you allow notifications (the browser asks the first time you set a reminder), a system notification. If you block notifications you still get the pop-up inside Pit Wall.
-- Reminders are kept on this device only and fire **only while Pit Wall is open** (in a tab, or the installed app running). Pit Wall has no server to wake your phone, so for a reminder with the app closed use **Add to calendar** and your calendar's own alerts.
+- Reminders are kept on this device (and with your account when signed in) and fire **only while Pit Wall is open** (in a tab, or the installed app running). Pit Wall has no server to wake your phone, so for a reminder with the app closed use **Add to calendar** and your calendar's own alerts.
 - **Remind me for the whole weekend** (under Add to calendar on the Dashboard's next race card and the Calendar's next race panel) sets a reminder for every session of the weekend still to come; it then reads "Reminders on for all 5 sessions", and tapping it again turns them all off. Partway through a weekend it covers the sessions left.
 - A reminder that has gone off is removed. One missed by more than 10 minutes (Pit Wall was closed at the time) is removed without a notification.
 
