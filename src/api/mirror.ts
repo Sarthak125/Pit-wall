@@ -6,6 +6,7 @@
  */
 import { fetchJson, RateLimiter, sleep, type FetchOptions } from './http';
 import { mirrorKey } from '../lib/mirrorKey';
+import { tidyTeamNames } from '../lib/teams';
 
 const ROOT = `${import.meta.env.BASE_URL}data/jolpica`;
 const limiter = new RateLimiter(20, 600);
@@ -37,6 +38,10 @@ function getManifest() {
 
 /** A Jolpica request, answered from the copy when it has it. `pathAndQuery` is the part after the API's base URL. */
 export async function jolpicaGet<T>(base: string, pathAndQuery: string, opts: FetchOptions): Promise<T> {
+  return tidyTeamNames(await fromCopyOrLive<T>(base, pathAndQuery, opts));
+}
+
+async function fromCopyOrLive<T>(base: string, pathAndQuery: string, opts: FetchOptions): Promise<T> {
   const live = () => fetchJson<T>(`${base}/${pathAndQuery}`, opts);
   const found = await getManifest();
   const key = mirrorKey(pathAndQuery);

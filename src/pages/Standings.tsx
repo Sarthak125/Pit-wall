@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getConstructorStandingsAt, getDriverStandingsAt } from '../api/jolpica';
-import { countback, finishCounts, groups, movement, placeName, stillToPlay, type Entry } from '../lib/standingsInsights';
+import { countback, fewStarts, finishCounts, groups, movement, placeName, stillToPlay, type Entry } from '../lib/standingsInsights';
 import { SeasonPitStops } from '../components/PitStops';
 import { OffseasonNote } from '../components/OffseasonNote';
 import { ChampionTag } from '../components/Champions';
@@ -63,6 +63,7 @@ export function Standings() {
     list.slice(1).flatMap((e, i) => (e.points > 0 && e.points === list[i].points ? [{ above: list[i], below: e, why: counts ? countback(counts, list[i].id, e.id) : null }] : []));
   const driverTies = ties(driverEntries, driverCounts);
   const teamTies = ties(teamEntries, teamCounts);
+  const few = results.data ? fewStarts(results.data.races) : new Map<string, [number, number]>();
   const tiedBelow = new Set([...driverTies, ...teamTies].map((t) => t.below.id));
   const left = schedule.data && !drivers.data?.offseason ? stillToPlay(schedule.data, standRound) : null;
 
@@ -107,6 +108,11 @@ export function Standings() {
                             {fav?.code === d.Driver.code && <span className="fav-star" role="img" aria-label="Favourite"><StarIcon filled size={14} /></span>}
                             {titles?.driver?.id === d.Driver.driverId && <ChampionTag decision={titles.driver} />}
                             <span className="faint mono hide-sm" style={{ fontSize: 12 }}>{d.Driver.permanentNumber}</span>
+                            {few.has(d.Driver.driverId) && (
+                              <span className="starts-tag" title={`Started ${few.get(d.Driver.driverId)![0]} of the ${few.get(d.Driver.driverId)![1]} Grands Prix held this season`}>
+                                {few.get(d.Driver.driverId)![0]} of {few.get(d.Driver.driverId)![1]} races
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="muted hide-sm wrap">{d.Constructors.map((c) => c.name).join(' / ')}</td>

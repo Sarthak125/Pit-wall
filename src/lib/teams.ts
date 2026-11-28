@@ -57,3 +57,34 @@ export const TYRE: Record<string, { colour: string; letter: string; name: string
 export function tyre(compound: string | null | undefined) {
   return TYRE[(compound ?? '').toUpperCase()] ?? { colour: '#8B93A1', letter: '?', name: 'Unknown' };
 }
+
+/**
+ * Shorter team names for Jolpica's long ones ("RB F1 Team", "Alpine F1 Team", "Haas F1 Team", "Cadillac F1 Team"),
+ * matching how Formula 1's own timing names most of them. "rb" is only renamed from 2025, when the team became
+ * Racing Bulls (in 2024 it was RB).
+ */
+const SHORT_NAMES: Record<string, { name: string; from?: number }> = {
+  rb: { name: 'Racing Bulls', from: 2025 },
+  alpine: { name: 'Alpine' },
+  haas: { name: 'Haas' },
+  cadillac: { name: 'Cadillac' },
+};
+
+/** Renames teams in a Jolpica answer, in place. Seasons are read from the nearest `season` field above each team. */
+export function tidyTeamNames<T>(data: T): T {
+  const walk = (v: unknown, season: number | null) => {
+    if (!v || typeof v !== 'object') return;
+    if (Array.isArray(v)) {
+      for (const x of v) walk(x, season);
+      return;
+    }
+    const o = v as Record<string, unknown>;
+    const s = typeof o.season === 'string' && /^\d{4}$/.test(o.season) ? Number(o.season) : season;
+    const id = typeof o.constructorId === 'string' ? o.constructorId : null;
+    const short = id ? SHORT_NAMES[id] : undefined;
+    if (short && typeof o.name === 'string' && (!short.from || s == null || s >= short.from)) o.name = short.name;
+    for (const k of Object.keys(o)) if (o[k] && typeof o[k] === 'object') walk(o[k], s);
+  };
+  walk(data, null);
+  return data;
+}

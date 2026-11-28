@@ -118,3 +118,17 @@ export const placeName = (n: number, count: number) => {
   const word = n === 1 ? 'win' : `${n}${n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'} place`;
   return count === 1 ? word : `${word}s`;
 };
+
+/**
+ * Drivers who started only a few of the season's Grands Prix (a quarter or fewer, once 6 have been held): stand-ins and
+ * late arrivals, so a low place in the table is not read as a full season. Returns driverId to [started, held].
+ */
+export function fewStarts(races: RaceWithResults[]): Map<string, [number, number]> {
+  const held = races.filter((r) => r.Results?.length);
+  const starts = new Map<string, number>();
+  for (const r of held) for (const res of r.Results ?? []) starts.set(res.Driver.driverId, (starts.get(res.Driver.driverId) ?? 0) + 1);
+  const out = new Map<string, [number, number]>();
+  if (held.length < 6) return out;
+  for (const [id, n] of starts) if (n <= held.length / 4) out.set(id, [n, held.length]);
+  return out;
+}

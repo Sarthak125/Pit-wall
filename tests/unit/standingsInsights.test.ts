@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countback, finishCounts, groups, movement, placeName, stillToPlay, type Entry } from '../../src/lib/standingsInsights';
+import { countback, fewStarts, finishCounts, groups, movement, placeName, stillToPlay, type Entry } from '../../src/lib/standingsInsights';
 import type { Race, RaceWithResults } from '../../src/api/jolpica';
 
 const e = (id: string, pos: number, points: number): Entry => ({ id, name: id, pos, points });
@@ -44,5 +44,21 @@ describe('standings insights', () => {
     expect(countback(counts, 'nor', 'rus')).toBeNull();
     expect(placeName(2, 2)).toBe('2nd places');
     expect(placeName(1, 1)).toBe('win');
+  });
+});
+
+describe('few starts', () => {
+  const race = (round: number, ids: string[]) => ({ round: String(round), Results: ids.map((id) => ({ Driver: { driverId: id } })) }) as unknown as RaceWithResults;
+  it('marks drivers who started a quarter or fewer of the races held', () => {
+    const races = Array.from({ length: 21 }, (_, i) => race(i + 1, ['ver', i === 4 ? 'hirakawa' : 'ocon', ...(i < 3 ? ['tsunoda'] : []), ...(i > 18 ? ['camara'] : [])]));
+    const f = fewStarts(races);
+    expect(f.get('hirakawa')).toEqual([1, 21]);
+    expect(f.get('camara')).toEqual([2, 21]);
+    expect(f.get('tsunoda')).toEqual([3, 21]);
+    expect(f.has('ocon')).toBe(false);
+    expect(f.has('ver')).toBe(false);
+  });
+  it('says nothing early in the season', () => {
+    expect(fewStarts([race(1, ['a']), race(2, ['b'])]).size).toBe(0);
   });
 });

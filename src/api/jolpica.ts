@@ -2,8 +2,12 @@
  * Jolpica-F1 (Ergast-compatible) client: calendar, results and standings.
  * Docs: https://github.com/jolpica/jolpica-f1
  */
-import { fetchJson, RateLimiter } from './http';
+import { fetchJson, RateLimiter, type FetchOptions } from './http';
+import { tidyTeamNames } from '../lib/teams';
 import { jolpicaGet } from './mirror';
+
+/** Straight to Jolpica (not the copy), with the same team names as everywhere else. */
+const jolpicaFetch = <T>(url: string, opts: FetchOptions) => fetchJson<T>(url, opts).then(tidyTeamNames);
 
 const BASE = (import.meta.env.VITE_JOLPICA_BASE as string | undefined) ?? 'https://api.jolpi.ca/ergast/f1';
 
@@ -253,7 +257,7 @@ export async function getQualifying(season: string, driverId?: string): Promise<
 
 /** Number of matching rows, read from the API's "total" with a 1-row request. */
 async function countOf(path: string): Promise<number> {
-  const data = await fetchJson<MR<object>>(`${BASE}/${path}/?limit=1`, { limiter, cacheTtlMs: DAY });
+  const data = await jolpicaFetch<MR<object>>(`${BASE}/${path}/?limit=1`, { limiter, cacheTtlMs: DAY });
   return Number(data.MRData.total) || 0;
 }
 
@@ -293,7 +297,7 @@ export interface CareerTitles {
  */
 export async function getCareerTitles(driverId: string, currentYear: number): Promise<CareerTitles> {
   const d = `drivers/${driverId}`;
-  const seasonData = await fetchJson<MR<{ SeasonTable: { Seasons: { season: string }[] } }>>(`${BASE}/${d}/seasons/?limit=100`, {
+  const seasonData = await jolpicaFetch<MR<{ SeasonTable: { Seasons: { season: string }[] } }>>(`${BASE}/${d}/seasons/?limit=100`, {
     limiter,
     cacheTtlMs: DAY,
   });
@@ -303,7 +307,7 @@ export async function getCareerTitles(driverId: string, currentYear: number): Pr
   const missing: string[] = [];
   for (const season of seasons) {
     try {
-      const st = await fetchJson<MR<{ StandingsTable: { StandingsLists: { DriverStandings: DriverStanding[] }[] } }>>(
+      const st = await jolpicaFetch<MR<{ StandingsTable: { StandingsLists: { DriverStandings: DriverStanding[] }[] } }>>(
         `${BASE}/${season}/${d}/driverstandings/`,
         { limiter, cacheTtlMs: Number(season) < currentYear ? 7 * DAY : 30 * MIN, retries: 3 },
       );
@@ -320,7 +324,7 @@ export async function getCareerTitles(driverId: string, currentYear: number): Pr
 
 /** A driver's Grand Prix results at one circuit, all seasons. */
 export async function getCircuitHistory(circuitId: string, driverId: string): Promise<RaceWithResults[]> {
-  const data = await fetchJson<MR<{ RaceTable: { Races: RaceWithResults[] } }>>(
+  const data = await jolpicaFetch<MR<{ RaceTable: { Races: RaceWithResults[] } }>>(
     `${BASE}/circuits/${circuitId}/drivers/${driverId}/results/?limit=100`,
     { limiter, cacheTtlMs: DAY },
   );
@@ -332,7 +336,7 @@ export async function getCircuitHistory(circuitId: string, driverId: string): Pr
  * since no free source publishes the scheduled lap count; it can differ if that race was shortened.
  */
 export async function getCircuitLaps(circuitId: string, sprint: boolean): Promise<{ season: string; laps: number } | null> {
-  const data = await fetchJson<MR<{ RaceTable: { Races: (RaceWithResults & { SprintResults?: Result[] })[] } }>>(
+  const data = await jolpicaFetch<MR<{ RaceTable: { Races: (RaceWithResults & { SprintResults?: Result[] })[] } }>>(
     `${BASE}/circuits/${circuitId}/${sprint ? 'sprint' : 'results'}/1/?limit=100`,
     { limiter, cacheTtlMs: DAY },
   );
@@ -344,7 +348,7 @@ export async function getCircuitLaps(circuitId: string, sprint: boolean): Promis
 
 /** A team's Grand Prix results at one circuit, all seasons (both cars). */
 export async function getTeamCircuitHistory(circuitId: string, constructorId: string): Promise<RaceWithResults[]> {
-  const data = await fetchJson<MR<{ RaceTable: { Races: RaceWithResults[] } }>>(
+  const data = await jolpicaFetch<MR<{ RaceTable: { Races: RaceWithResults[] } }>>(
     `${BASE}/circuits/${circuitId}/constructors/${constructorId}/results/?limit=100`,
     { limiter, cacheTtlMs: DAY },
   );
@@ -378,7 +382,7 @@ export interface CircuitRecords {
 /** Every winner, pole sitter and fastest race lap at a circuit, oldest first. Fastest laps are recorded from 2004. */
 export async function getCircuitRecords(circuitId: string): Promise<CircuitRecords> {
   const get = <T,>(path: string) =>
-    fetchJson<MR<{ RaceTable: { Races: T[] } }>>(`${BASE}/circuits/${circuitId}/${path}/?limit=100`, { limiter, cacheTtlMs: DAY }).then((d) => d.MRData.RaceTable.Races);
+    jolpicaFetch<MR<{ RaceTable: { Races: T[] } }>>(`${BASE}/circuits/${circuitId}/${path}/?limit=100`, { limiter, cacheTtlMs: DAY }).then((d) => d.MRData.RaceTable.Races);
   const winners = await get<RaceWithResults>('results/1');
   const poles = await get<Race & { QualifyingResults?: QualifyingResult[] }>('qualifying/1');
   const fastest = await get<RaceWithResults>('fastest/1/results');

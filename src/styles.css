@@ -1268,3 +1268,4 @@ html { zoom: 1.1; }
 .still-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
 .still-tag.done { color: var(--muted); border: 1px solid var(--line); }
 .still-tag.live { color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
+.starts-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
