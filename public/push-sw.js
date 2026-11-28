@@ -16,7 +16,8 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       tag: data.tag || undefined,
       icon: scope + 'icons/icon-192.png',
-      badge: scope + 'icons/icon-192.png',
+      // Android draws the small icon from its shape only, so it needs a white mark on a transparent background.
+      badge: scope + 'icons/badge-96.png',
       data: { url: scope + (typeof data.url === 'string' && data.url.startsWith('#/') ? data.url : '') },
     }),
   );

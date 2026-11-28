@@ -607,3 +607,17 @@ test('an admin sends a phone notification and sees the numbers', async ({ page }
   await expect(card).toContainText('11 sent');
   expect(errors).toEqual([]);
 });
+
+test('signed out on a phone, the top bar fits the screen (Sign in lives in Settings there)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'phone layout only');
+  const errors = await setUp(page);
+  await fakeSupabase(page);
+  for (const width of [360, 390, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('#/settings');
+    await expect(page.locator('section[aria-labelledby="account-h"]')).toBeVisible();
+    await expect(page.locator('.topbar').getByRole('link', { name: 'Sign in' })).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  expect(errors).toEqual([]);
+});

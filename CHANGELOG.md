@@ -31,6 +31,10 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - README: badges for the latest release and the deploy status.
 - README: the Live Timing summary mentions the knockout times, and the sign-in line says what it keeps in step and that Google works too, mentions the admin tools, and points to Send feedback for help.
 
+### Fixed
+
+- On phones, signed out, the top bar no longer shows a Sign in button that pushed the page wider than the screen (sign in from Settings there).
+- Phone notifications show Pit Wall's mark as their small icon on Android, instead of a plain square.
 ## [1.0.1] - 2026-11-29
 
 ### Changed

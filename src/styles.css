@@ -1325,7 +1325,8 @@ html { zoom: 1.1; }
 /* Phones: signed in, the badge takes the Settings button's place (Settings is in its panel). */
 @media (max-width: 599px) {
   .topbar-tools.signed-in .settings-btn { display: none; }
-  .account-signin { display: none; }
+  /* .topbar-tools adds weight: a.btn (display: inline-flex) would otherwise win and widen the bar past the screen. */
+  .topbar-tools .account-signin { display: none; }
 }
 
 /* Feedback form (How to use) and the Admin page's feedback, switches and log */
