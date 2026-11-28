@@ -18,7 +18,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 - **Drivers:** driver cards with ratings, a compare view, and a page for every driver and team.
 - **Favourites:** a driver and a team followed across the app, with live alerts.
 - **Watching later:** a TV delay to match your stream and a spoiler-free mode.
-- **Optional sign-in** by email link or Google, to keep your favourites, alerts, theme and reminders the same on every device, with super admin, admin and user roles.
+- **Optional sign-in** by email link or Google, to keep your favourites, alerts, theme and reminders the same on every device, with super admin, admin and user roles. Admins get a site notice for everyone, a usage overview and a data health check.
 - Works offline once opened, in dark and light themes, and is checked for accessibility (WCAG 2.1 AA) on every deploy.
 
 The full list, page by page, is in [docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in the [changelog](CHANGELOG.md). Settings, About shows the version and build you are running. Releases are published when a set of changes is ready, not on every deploy.

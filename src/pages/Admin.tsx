@@ -283,7 +283,7 @@ function DataHealthCard() {
                 const f = freshness(c.at, now);
                 return (
                   <tr key={c.name}>
-                    <td style={{ whiteSpace: 'normal' }}>
+                    <td style={{ whiteSpace: 'normal', minWidth: 190 }}>
                       {c.name}
                       <div className="hint">{c.what}</div>
                     </td>
@@ -293,7 +293,7 @@ function DataHealthCard() {
                 );
               })}
               <tr>
-                <td style={{ whiteSpace: 'normal' }}>
+                <td style={{ whiteSpace: 'normal', minWidth: 190 }}>
                   This app
                   <div className="hint">Version {__APP_VERSION__}, build <span className="mono">{__APP_BUILD__}</span></div>
                 </td>
