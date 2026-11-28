@@ -54,6 +54,15 @@ export function cutRatios(times: (number | null)[][], season: string): CutRatios
   return ok(r.q2CutOverQ1) && ok(r.poleOverQ1Best) && ok(r.poleOverQ2Best) ? r : null;
 }
 
+/**
+ * The 107% time: 107% of the fastest Q1 lap, the slowest Q1 time sure to be allowed to start the race (the stewards
+ * can still let a slower car start). Formula 1's timing shows the same figure, cut to the thousandth.
+ */
+export function time107(times: (number | null)[][]): number | null {
+  const q1 = sorted(times.map((t) => t[0]));
+  return q1.length ? Math.floor(q1[0] * 1.07 * 1000) / 1000 : null;
+}
+
 export type KnockoutKind = 'final' | 'now' | 'projected';
 
 export interface KnockoutTime {

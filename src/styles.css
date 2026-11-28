@@ -1269,3 +1269,18 @@ html { zoom: 1.1; }
 .still-tag.done { color: var(--muted); border: 1px solid var(--line); }
 .still-tag.live { color: var(--amber); border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent); }
 .starts-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+
+/* Qualifying: knockout times in the session bar */
+.q-proj { flex: 1 1 420px; min-width: 0; display: grid; gap: 6px; }
+.q-proj-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.q-proj-head .l { font-size: 12px; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
+.q-proj-note { font-size: 12px; }
+.q-proj-items { display: flex; flex-wrap: wrap; gap: 8px; }
+.q-proj-item { display: grid; gap: 2px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 110px; }
+.q-proj-item b { font-size: 18px; }
+.q-proj-label { font-size: 12px; color: var(--muted); }
+.q-proj-kind { font-size: 11px; color: var(--muted); }
+.q-proj-item.projected { border-style: dashed; }
+.q-proj-item.now { border-color: color-mix(in srgb, var(--amber) 55%, transparent); }
+.q-proj-item.now .q-proj-kind { color: var(--amber); }
+.q-proj-item.rule { opacity: 1; }

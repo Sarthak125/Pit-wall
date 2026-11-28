@@ -228,6 +228,7 @@ export interface RaceWithQualifying extends Race {
 }
 
 const DAY = 24 * 60 * MIN;
+const historyLimiter = new RateLimiter(1, 10);
 
 /** Qualifying results of one season. Pass a driverId to get only that driver. */
 export async function getQualifying(season: string, driverId?: string): Promise<RaceWithQualifying[]> {
@@ -351,10 +352,14 @@ export async function getCircuitLaps(circuitId: string, sprint: boolean): Promis
  * last rows of the circuit's qualifying history (newest last), which hold the latest one or two sessions.
  */
 export async function getLastCircuitQualifying(circuitId: string, beforeSeason: number): Promise<{ season: string; results: QualifyingResult[] } | null> {
-  const total = await countOf(`circuits/${circuitId}/qualifying`);
+  // Its own small queue: during a live session the main Jolpica queue can be busy for a long time, and the knockout
+  // times should not wait behind it. Two requests, both cached for a day.
+  const limiter = historyLimiter;
+  const counted = await jolpicaFetch<MR<object>>(`${BASE}/circuits/${circuitId}/qualifying/?limit=1`, { limiter, cacheTtlMs: DAY });
+  const total = Number(counted.MRData.total) || 0;
   if (!total) return null;
   const take = 60;
-  const data = await fetchJson<MR<{ RaceTable: { Races: RaceWithQualifying[] } }>>(
+  const data = await jolpicaFetch<MR<{ RaceTable: { Races: RaceWithQualifying[] } }>>(
     `${BASE}/circuits/${circuitId}/qualifying/?limit=${take}&offset=${Math.max(0, total - take)}`,
     { limiter, cacheTtlMs: DAY },
   );

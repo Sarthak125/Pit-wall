@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutRatios, knockoutTimes, parseLap } from '../../src/lib/qualiProjection';
+import { cutRatios, knockoutTimes, parseLap, time107 } from '../../src/lib/qualiProjection';
 
 // A made-up 20-car qualifying: 15 into Q2, 10 into Q3, every part about 0.5 s quicker than the one before.
 const history = Array.from({ length: 20 }, (_, i) => [80 + i * 0.1, i < 15 ? 79.5 + i * 0.1 : null, i < 10 ? 79 + i * 0.1 : null]);
@@ -66,7 +66,7 @@ describe('qualifying knockout times', () => {
 
   it('in Q2 the Q1 cut-off is final and the Q2 one is live once ten cars have a time', () => {
     const r = cutRatios(history, '2025')!;
-    const rows = Array.from({ length: 22 }, (_, i) => [83 + i * 0.1, i < 16 && i < 12 ? 82.5 + i * 0.1 : null, null]);
+    const rows = Array.from({ length: 22 }, (_, i) => [83 + i * 0.1, i < 12 ? 82.5 + i * 0.1 : null, null]);
     const [q1, q2, q3] = knockoutTimes(rows, 2, [22, 16, 10], r);
     expect(q1).toMatchObject({ kind: 'final' });
     expect(q1.time).toBeCloseTo(84.5);
@@ -80,5 +80,12 @@ describe('qualifying knockout times', () => {
     const out = knockoutTimes(rows, null, [22, 16, 10], null);
     expect(out.map((k) => k.kind)).toEqual(['final', 'final', 'final']);
     expect(out[2].time).toBeCloseTo(82);
+  });
+});
+
+describe('107% time', () => {
+  it("matches Formula 1's figure for Lusail 2026 (fastest Q1 1:22.557, F1 showed 1:28.335)", () => {
+    expect(time107([[82.557, null, null], [83.1, null, null]])).toBeCloseTo(88.335, 3);
+    expect(time107([[null, null, null]])).toBeNull();
   });
 });

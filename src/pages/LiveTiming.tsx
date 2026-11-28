@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getCircuitLaps } from '../api/jolpica';
+import { getCircuitLaps, getLastCircuitQualifying } from '../api/jolpica';
+import { cutRatios, knockoutTimes, parseLap, time107, type CutRatios } from '../lib/qualiProjection';
 import { getLayout } from '../lib/sectorLines';
 import { useSchedule } from '../hooks/useSeason';
 import { isSessionLive, liveEvery, type Lap, type OF1Driver, type Session } from '../api/openf1';
@@ -131,6 +132,17 @@ export function LiveTiming() {
     queryFn: ({ signal }) => getLayout(session!.circuit_key, session!.year, session!.meeting_key, signal),
   });
   const pitLoss = layout.data?.pitLoss;
+  // The last qualifying at this circuit, for projecting the knockout times (Grand Prix qualifying only).
+  const isGpQuali = session?.session_name === 'Qualifying';
+  const qHistory = useQuery({
+    queryKey: ['quali-history', round?.Circuit.circuitId, session?.year],
+    enabled: isGpQuali && !!round && !!session,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const h = await getLastCircuitQualifying(round!.Circuit.circuitId, session!.year);
+      return h ? cutRatios(h.results.map((r) => [parseLap(r.Q1), parseLap(r.Q2), parseLap(r.Q3)]), h.season) : null;
+    },
+  });
   const planned = useQuery({
     queryKey: ['planned-laps', round?.Circuit.circuitId, isSprint],
     enabled: isRace && !!round,
@@ -221,6 +233,9 @@ export function LiveTiming() {
           </label>
           </div>
         </div>
+        {isGpQuali && t.quali && !hideSpoilers && (
+          <KnockoutTimes times={t.rows.map((r) => r.quali?.times ?? [null, null, null])} part={t.quali.part} entries={t.quali.entries} ratios={qHistory.data ?? null} loading={qHistory.isLoading} failed={qHistory.isError} />
+        )}
         <div className="metrics">
           {qBar && (
             <div className="metric" title="Qualifying part: Q1 and Q2 knock out the slowest cars, Q3 decides the top 10">
@@ -974,4 +989,44 @@ function qualiLayout(rows: TimingRow[], quali: QualiState | null) {
     return '';
   };
   return { part, fastest, cutoff, through, gap, rowClass };
+}
+
+/**
+ * Qualifying: the Q1 and Q2 cut-offs and the Q3 pole time (real once a part is over, live while it runs, projected
+ * before it starts), plus the 107% time.
+ */
+function KnockoutTimes({ times, part, entries, ratios, loading, failed }: { times: (number | null)[][]; part: number | null; entries: number[]; ratios: CutRatios | null; loading: boolean; failed: boolean }) {
+  const list = knockoutTimes(times, part, entries, ratios);
+  const t107 = time107(times);
+  const word = { final: 'Final', now: 'Right now', projected: 'Projected' } as const;
+  return (
+    <div className="q-proj" role="group" aria-labelledby="q-proj-h">
+      <div className="q-proj-head">
+        <span id="q-proj-h" className="l">KNOCKOUT TIMES</span>
+        <span className="faint q-proj-note">
+          {ratios
+            ? `Projected times compare with the same places in the ${ratios.season} qualifying here. A rough guide, not a prediction.`
+            : loading
+              ? 'Looking up the last qualifying here…'
+              : failed
+                ? 'Jolpica did not answer, so nothing is projected for now.'
+                : 'No earlier qualifying here to project from.'}
+        </span>
+      </div>
+      <div className="q-proj-items">
+        {list.map((k) => (
+          <div key={k.part} className={`q-proj-item ${k.kind}`}>
+            <span className="q-proj-label">{k.label}</span>
+            <b className="mono">{k.time != null ? `${k.kind === 'projected' ? '≈ ' : ''}${fmtLap(k.time)}` : '-'}</b>
+            <span className="q-proj-kind">{word[k.kind]}</span>
+          </div>
+        ))}
+        <div className="q-proj-item rule" title="107% of the fastest Q1 lap: the slowest Q1 time sure to be allowed to start the race. The stewards can still let a slower car start.">
+          <span className="q-proj-label">107% time</span>
+          <b className="mono">{t107 != null ? fmtLap(t107) : '-'}</b>
+          <span className="q-proj-kind">Q1 rule</span>
+        </div>
+      </div>
+    </div>
+  );
 }

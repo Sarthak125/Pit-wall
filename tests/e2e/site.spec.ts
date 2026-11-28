@@ -77,6 +77,11 @@ test('Live Timing: qualifying shows the knockout view', async ({ page }) => {
   await expect(page.locator('.pit-pill.knocked', { hasText: 'OUT Q1' })).toHaveCount(6);
   await expect(page.locator('.pit-pill.knocked', { hasText: 'OUT Q2' })).toHaveCount(6);
   await expect(page.locator('.session-bar')).toContainText('Final classification');
+  // Knockout times: all real once qualifying is over, plus the 107% time.
+  const ko = page.locator('.q-proj');
+  await expect(ko).toContainText('KNOCKOUT TIMES');
+  await expect(ko.locator('.q-proj-item.final')).toHaveCount(3);
+  await expect(ko).toContainText(/107% time\s*1:\d\d\.\d{3}/);
   expect(errors).toEqual([]);
 });
 

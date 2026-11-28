@@ -23,6 +23,7 @@ Pick any session of the current race weekend; live sessions update automatically
 
 **Session bar**
 
+- **Knockout times** (Grand Prix qualifying): the Q1 and Q2 cut-offs (time of the last car through) and the Q3 pole time. A part that is over shows its real value, the running part shows the value right now, and later parts are projected (marked ≈) from the same places in the last qualifying at that circuit, from Jolpica: the Q2 cut-off from today's time for that place in Q1, and pole from today's fastest lap, each scaled by how those times fell last time. A rough guide, not a prediction: weather, red flags and this year's cars all move it. Beside them is the **107% time** (107% of the fastest Q1 lap), the slowest Q1 time sure to be allowed to start the race; the stewards can still let a slower car start.
 - Lap. In races and sprints it shows "lap 35/51" and laps left; the total is the distance run in the latest race or sprint at that circuit, since no free source publishes the planned lap count.
 - Elapsed time in races, time left in practice and qualifying, or a countdown before the session starts (shown as **UPCOMING**).
 - Pit stop time loss at the circuit, normally and under safety car and virtual safety car (MultiViewer's estimate).

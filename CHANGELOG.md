@@ -12,6 +12,10 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ## [Unreleased]
 
+### Added
+
+- **Knockout times in qualifying:** the Live Timing session bar shows the Q1 and Q2 cut-offs and the Q3 pole time: real once a part is over, live while it runs, and projected before it starts from the same places in the last qualifying at that circuit (labelled as a rough guide). It also shows the 107% time, the same figure Formula 1's timing gives. Checked against Lusail on 28 Nov 2026: at the start of Q2 it projected a Q2 cut-off of 1:23.418 and pole of 1:21.849; the real times were 1:23.127 and 1:21.695.
+
 ### Changed
 
 - Releases are cut only when the owner asks, instead of one per deploy: changes go live straight away and collect here until then. Settings, About shows a build code next to the version, so you can see exactly what is live.
