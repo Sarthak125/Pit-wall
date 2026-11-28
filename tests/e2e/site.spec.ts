@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 
@@ -1026,5 +1026,32 @@ test("F1's feed: pit lane times show live, and a car leaving the garage shows Ou
   const row = page.locator('table.timing tbody tr', { has: page.locator('a.code', { hasText: code }) });
   await expect(row).toContainText('Out lap');
   await expect(row).not.toContainText('19:56');
+  expect(errors).toEqual([]);
+});
+
+test('Standings: movement since the round before, ties explained, and what is still to play for', async ({ page }) => {
+  const errors = await setUp(page);
+  // When the recording was made, Jolpica's latest table was labelled round 21 but still held the round-20 points, so
+  // it would show no movement. Here the latest table is Jolpica's real round-20 one, and the tables before it are its
+  // real round-19 and round-20 ones (round 19 saved 29 Nov 2026).
+  for (const kind of ['driverstandings', 'constructorstandings']) {
+    const serve = (file: string) => (r: Route) => r.fulfill({ path: file, headers: { 'access-control-allow-origin': '*' } });
+    await page.route(`https://api.jolpi.ca/ergast/f1/current/${kind}/?limit=100`, serve(`tests/fixtures/r20-${kind}.json`));
+    await page.route(`https://api.jolpi.ca/ergast/f1/2026/19/${kind}/?limit=100`, serve(`tests/fixtures/r19-${kind}.json`));
+    await page.route(`https://api.jolpi.ca/ergast/f1/2026/20/${kind}/?limit=100`, serve(`tests/fixtures/r20-${kind}.json`));
+  }
+  await page.goto('#/standings');
+  const drivers = page.locator('table.standings-drivers');
+  await expect(drivers.locator('tbody tr')).not.toHaveCount(0, { timeout: 30_000 });
+  // Points scored in the latest round, and at least one driver who moved.
+  await expect(drivers.locator('.mv-pts').first()).toBeVisible({ timeout: 30_000 });
+  await expect(drivers.locator('.mv.up, .mv.down').first()).toBeVisible();
+  const panel = page.locator('section[aria-labelledby="still"]');
+  await expect(panel).toContainText(/races? left/);
+  await expect(panel).toContainText(/Up to \d+ points per driver and \d+ per team/);
+  await expect(panel.locator('.still-list li').first()).toBeVisible();
+  // The heading names the round the tables are from.
+  await expect(page.locator('section[aria-labelledby="d"] .card-head')).toContainText(/After round 2[01]/);
+  await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
