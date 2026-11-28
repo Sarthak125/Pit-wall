@@ -16,6 +16,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - **Knockout times in qualifying:** the Live Timing session bar shows the Q1 and Q2 cut-offs and the Q3 pole time: real once a part is over, live while it runs, and projected before it starts from the same places in the last qualifying at that circuit (labelled as a rough guide). It also shows the 107% time, the same figure Formula 1's timing gives. Checked against Lusail on 28 Nov 2026: at the start of Q2 it projected a Q2 cut-off of 1:23.418 and pole of 1:21.849; the real times were 1:23.127 and 1:21.695.
 - **Sign-in is switched on:** Settings, Account lets you sign in by email link to keep your settings the same on every device. Pit Wall now has its own Supabase project, and the deploy uses its address and public key.
+- **Continue with Google:** sign in with a Google account as well as by email link. While Pit Wall's Google app is in testing, only listed test accounts can use it.
 
 ### Changed
 

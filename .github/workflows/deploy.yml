@@ -84,7 +84,7 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://wxevctufevoxfcswgrsl.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY || 'sb_publishable_KVHGOynHvwRQaB4ykedSpQ_7D4lHkEF' }}
-          VITE_SUPABASE_PROVIDERS: ${{ vars.SUPABASE_PROVIDERS }}
+          VITE_SUPABASE_PROVIDERS: ${{ vars.SUPABASE_PROVIDERS || 'google' }}
       # Pit Wall's own copy of the Jolpica data, published under data/jolpica/. When Jolpica cannot be reached, the
       # copy already on the live site is kept. This step never stops a deploy.
       - name: Copy Jolpica data
