@@ -6,6 +6,7 @@ import App from './App';
 import { announceUpdate, setUpdateHandler } from './lib/update';
 import { onLateData, onSlowChange, slowServers } from './api/http';
 import { startAccount } from './lib/account';
+import { startPush } from './lib/push';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -55,6 +56,7 @@ const updateSW = registerSW({
 setUpdateHandler(() => void updateSW(true));
 
 startAccount();
+startPush();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

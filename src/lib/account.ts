@@ -267,6 +267,58 @@ export async function sendFeedback(kind: FeedbackKind, message: string, contact:
   }
 }
 
+export interface PushStats {
+  devices: number;
+  reminders: number;
+  results: number;
+  news: number;
+  ready: boolean;
+  last_run_at: string | null;
+  recent: { title: string; body: string; created_at: string; created_by: string | null; sent_at: string | null; devices: number | null; failed: number | null }[];
+  automatic: { key: string; at: string; devices: number }[];
+}
+
+/** Phone notification numbers for the Admin page (admins only). */
+export async function loadPushStats(): Promise<PushStats> {
+  if (!sb) throw new Error('Not signed in');
+  const { data, error } = await sb.rpc('admin_push_stats');
+  if (error) throw new Error(error.message);
+  return data as PushStats;
+}
+
+/**
+ * Asks the push sender for its public key, which also makes its signing keys and records its address the first time
+ * (so the every-minute schedule knows where to call). Harmless to repeat. False if the sender is not set up yet.
+ */
+export async function wakePushSender(): Promise<boolean> {
+  const { url, key } = cloudConfig();
+  try {
+    const res = await fetch(`${url.replace(/\/$/, '')}/functions/v1/push`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: key },
+      body: JSON.stringify({ action: 'key' }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Queues a phone notification to every device that allows messages, then asks the sender to run now (admins only). */
+export async function sendPush(title: string, body: string, url: string): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('push_broadcast', { title: title.trim(), body: body.trim(), url });
+  if (error) throw new Error(error.message);
+  const { url: base, key } = cloudConfig();
+  await fetch(`${base.replace(/\/$/, '')}/functions/v1/push`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: key },
+    body: JSON.stringify({ action: 'run' }),
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => undefined);
+}
+
 /** Removes a normal user's account and saved settings (super admin only; the server enforces who can be removed). */
 export async function removeMember(target: string): Promise<void> {
   if (!sb) throw new Error('Not signed in');

@@ -36,6 +36,9 @@ interface Server {
   feedback: { id: number; created_at: string; kind: string; message: string; contact: string | null; page: string | null; app_version: string | null; account_email: string | null; status: string; handled_at: string | null }[];
   sent: { body: Record<string, unknown>; auth: string }[];
   log: { at: string; actor_email: string | null; action: string; target_email: string | null; detail: string | null }[];
+  pushSubs: Record<string, Record<string, unknown>>;
+  pushCalls: Record<string, unknown>[];
+  broadcasts: Record<string, unknown>[];
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -43,7 +46,7 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member['role'] = 'user', members: Member[] = []): Promise<Server> {
   const s: Server = {
-    row, saves: [], calls: [], role, members, notice: null, posts: [], sent: [], log: [], feedback: [],
+    row, saves: [], calls: [], role, members, notice: null, posts: [], sent: [], log: [], feedback: [], pushSubs: {}, pushCalls: [], broadcasts: [],
     flags: ['f1_feed', 'jolpica_copy', 'openf1_backup'].map((key) => ({ key, enabled: true, note: null, updated_at: '2026-11-20T10:00:00Z' })),
   };
   const ok = (route: Route) => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
@@ -81,6 +84,30 @@ async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member[
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
     }
     if (url.pathname === '/rest/v1/feature_flags' && req.method() === 'GET') return json(route, s.flags);
+    if (url.pathname === '/functions/v1/push') {
+      const body = req.postDataJSON() as Record<string, unknown>;
+      s.pushCalls.push(body);
+      if (body.action === 'key') return json(route, { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' });
+      if (body.action === 'test') return json(route, { ok: true });
+      return json(route, { ok: true, broadcasts: 1 });
+    }
+    if (url.pathname === '/rest/v1/rpc/push_subscribe') {
+      const b = req.postDataJSON() as Record<string, unknown>;
+      s.pushSubs[String(b.endpoint)] = b;
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/push_unsubscribe') {
+      delete s.pushSubs[String((req.postDataJSON() as { endpoint: string }).endpoint)];
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/push_broadcast') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      s.broadcasts.push(req.postDataJSON() as Record<string, unknown>);
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/admin_push_stats') {
+      return json(route, { devices: 12, reminders: 10, results: 9, news: 11, ready: true, last_run_at: '2026-11-22T07:59:00Z', recent: s.broadcasts.map((b) => ({ title: b.title, body: b.body, created_at: '2026-11-22T08:00:00Z', created_by: 'fan@example.com', sent_at: '2026-11-22T08:00:05Z', devices: 11, failed: 0 })), automatic: [{ key: 'rem:2026:23:Qualifying:15', at: '2026-11-21T13:45:00Z', devices: 8 }] });
+    }
     if (url.pathname === '/rest/v1/rpc/set_feature') {
       if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
       const { feature, enabled, note } = req.postDataJSON() as { feature: string; enabled: boolean; note: string | null };
@@ -508,5 +535,75 @@ test('an admin cannot delete feedback (only the super admin can)', async ({ page
   await expect(fb).toContainText('More charts');
   await expect(fb.getByRole('button', { name: 'Mark handled' })).toBeVisible();
   await expect(fb.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+/** Stands in for the browser's push service (Chromium in tests cannot reach a real one). */
+async function fakePushManager(page: Page) {
+  await page.context().grantPermissions(['notifications']);
+  await page.addInitScript(() => {
+    let sub: { endpoint: string; toJSON: () => object; unsubscribe: () => Promise<boolean> } | null = null;
+    const make = () => ({
+      endpoint: 'https://fcm.googleapis.com/fcm/send/test-device',
+      toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'BPUB', auth: 'AUTH' } }),
+      unsubscribe: async () => ((sub = null), true),
+    });
+    const pushManager = { getSubscription: async () => sub, subscribe: async () => (sub = make()) };
+    Object.defineProperty(navigator.serviceWorker, 'ready', { value: Promise.resolve({ pushManager }) });
+    // Headless Chromium reports notifications as denied whatever the test grants.
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = async () => 'granted';
+  });
+}
+
+test('phone notifications: turn on with choices, follow spoiler-free mode, send a test and turn off', async ({ page }) => {
+  const errors = await setUp(page);
+  const server = await fakeSupabase(page);
+  await fakePushManager(page);
+  await page.goto('#/settings');
+  const card = page.locator('section[aria-labelledby="push-h"]');
+  await expect(card).toContainText('even when Pit Wall is closed');
+  await card.getByLabel('Session reminders').selectOption('race');
+  await card.getByLabel('How early').selectOption('30');
+  await card.getByRole('button', { name: 'Turn on phone notifications' }).click();
+  await expect(card).toContainText('Notifications are on for this device.');
+  await expect(card).toContainText('On for this device');
+  const ep = 'https://fcm.googleapis.com/fcm/send/test-device';
+  expect(server.pushSubs[ep]).toMatchObject({ p256dh: 'BPUB', auth: 'AUTH', reminders: 'race', lead_minutes: 30, results: true, news: true, spoiler_free: false });
+  expect(server.pushCalls[0]).toEqual({ action: 'key' });
+
+  await card.getByLabel('Messages from Pit Wall').uncheck();
+  await expect.poll(() => server.pushSubs[ep]?.news).toBe(false);
+  await page.getByRole('checkbox', { name: /^Spoiler-free mode/ }).check();
+  await expect.poll(() => server.pushSubs[ep]?.spoiler_free).toBe(true);
+
+  await card.getByRole('button', { name: 'Send a test' }).click();
+  await expect(card).toContainText('Test sent.');
+  expect(server.pushCalls.at(-1)).toEqual({ action: 'test', endpoint: ep });
+  const res = await new AxeBuilder({ page }).include('section[aria-labelledby="push-h"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+
+  await card.getByRole('button', { name: 'Turn off' }).click();
+  await expect(card).toContainText('Notifications are off for this device.');
+  expect(server.pushSubs[ep]).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('an admin sends a phone notification and sees the numbers', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  const server = await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }]);
+  await fakeCopies(page);
+  await page.goto('#/admin');
+  const card = page.locator('section[aria-labelledby="push-admin-h"]');
+  await expect(card).toContainText('Devices12');
+  await expect(card).toContainText('Reminder: Qualifying, 15 min before');
+  await card.getByLabel('Title').fill('Race start delayed');
+  await card.getByLabel('Message').fill('The start is delayed by 30 minutes.');
+  await card.getByLabel('Opens').selectOption('#/live');
+  await card.getByRole('button', { name: 'Send to 11 devices' }).click();
+  await expect(card).toContainText('Sent. Devices that allow messages');
+  expect(server.broadcasts).toEqual([{ title: 'Race start delayed', body: 'The start is delayed by 30 minutes.', url: '#/live' }]);
+  expect(server.pushCalls.at(-1)).toEqual({ action: 'run' });
+  await expect(card).toContainText('11 sent');
   expect(errors).toEqual([]);
 });

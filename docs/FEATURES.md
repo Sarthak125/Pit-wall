@@ -275,13 +275,17 @@ Jolpica can take hours to publish a race, or longer when it is having trouble. U
 - **Before a new season's first race:** Jolpica moves its "current" season to the new year before any race is run. Until the first race, the standings, results, title chart, last race card, champions banner and season review show the season before, labelled **Final <year> standings** (hover for why), while the Calendar shows the new season. If the new calendar is not out yet, the Dashboard and Calendar say so.
 - **Season picker:** labelled from the data (for example "2027 (current)"), so around New Year it never shows the same season twice.
 
+### Phone notifications
+
+**Settings, Phone notifications** turns on notifications that arrive even when Pit Wall is closed: session reminders (races and sprints, plus qualifying, or every session; 15, 30 or 60 minutes before), results when they are in (no names with spoiler-free mode on) and messages from Pit Wall's admins. No account is needed; **Send a test** checks the device. On iPhone and iPad, Pit Wall must be on the Home Screen first. Live race alerts still need the app open. How it works and the one-time setup: [NOTIFICATIONS.md](NOTIFICATIONS.md).
+
 ### How to use
 
 The **?** button in the header (next to Settings) opens a guide to the app, also linked from the footer of every page. It covers getting started (favourites, installing, alerts), race day (where live data comes from, the feed status pill, what needs F1 TV), reading Live Timing (mini-sector, sector, tyre and fastest-lap colours, the tags and columns, qualifying, long runs and the race charts), watching later (TV delay and spoiler-free mode), planning ahead and common questions, and ends with a **Send feedback** form (a bug, an idea or something else, with an optional email for a reply; no account needed) whose messages go to the admins. The examples on it use the same styles as the app.
 
 ### Settings
 
-- **Account (optional):** sign in by email link or with Google so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. When signed in, a round badge with your initial in the top right opens a menu with your account, role, Settings, the Admin page (admins) and Sign out; signed out, the same place shows **Sign in**. The super admin and admins also get an **Admin** tab and a link to the Admin page: the site notice, feature switches, feedback, usage, data health, accounts and the activity log (see [Admin tools](SIGN-IN.md#admin-tools)). Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
+- **Account (optional):** sign in by email link or with Google so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. When signed in, a round badge with your initial in the top right opens a menu with your account, role, Settings, the Admin page (admins) and Sign out; signed out, the same place shows **Sign in**. The super admin and admins also get an **Admin** tab and a link to the Admin page: the site notice, phone notifications, feature switches, feedback, usage, data health, accounts and the activity log (see [Admin tools](SIGN-IN.md#admin-tools)). Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
 - Favourite driver and favourite team.
 - Alerts on or off, and device notifications.
 - Live track map on the Favourites driver page on or off (Live Timing always has its own map).

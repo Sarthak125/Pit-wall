@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import {
-  deleteFeedbackItem, listMembers, loadActivity, loadFeedback, loadUsage, markFeedback, MAX_ADMINS, postNotice, removeMember, setAdmin, setSwitch,
-  useAccount, type ActivityEntry, type FeedbackItem, type Member, type UsageStats,
+  deleteFeedbackItem, listMembers, loadActivity, loadPushStats, sendPush, wakePushSender, loadFeedback, loadUsage, markFeedback, MAX_ADMINS, postNotice, removeMember, setAdmin, setSwitch,
+  useAccount, type ActivityEntry, type FeedbackItem, type Member, type PushStats, type UsageStats,
 } from '../lib/account';
 import { checkSwitches, getSwitches, onSwitchesChange, SWITCHES, type SwitchKey } from '../api/switches';
 import { getNotice, onNoticeChange, refreshNotice } from '../api/notice';
@@ -52,6 +52,7 @@ export function Admin() {
         </p>
       </section>
       <NoticeCard />
+      <PushAdminCard />
       <SwitchesCard />
       <FeedbackCard isSuper={isSuper} />
       <UsageCard />
@@ -633,6 +634,144 @@ function ActivityCard() {
       <div style={{ marginTop: 12 }}>
         <button className="btn" type="button" onClick={() => { setRows(null); void load(); }} disabled={!rows && !error}>Refresh</button>
       </div>
+    </section>
+  );
+}
+
+/* ---------- Phone notifications ---------- */
+
+const PUSH_LINKS = [
+  { url: '#/', label: 'Dashboard' },
+  { url: '#/live', label: 'Live Timing' },
+  { url: '#/standings', label: 'Standings' },
+  { url: '#/calendar', label: 'Calendar' },
+  { url: '#/help', label: 'How to use' },
+];
+
+const autoName = (key: string) => {
+  const [kind, , , part, lead] = key.split(':');
+  const name = part === 'Race' ? 'Race' : part.replace(/([a-z])([A-Z])/g, '$1 $2');
+  return kind === 'rem' ? `Reminder: ${name}, ${lead} min before` : `Results: ${name}`;
+};
+
+function PushAdminCard() {
+  const [stats, setStats] = useState<PushStats | null>(null);
+  const [error, setError] = useState('');
+  const [title, setTitle] = useState('');
+  const [body, setBody] = useState('');
+  const [url, setUrl] = useState('#/');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; err?: boolean } | null>(null);
+  const [checkedAt, setCheckedAt] = useState(0);
+  const load = useCallback(() => loadPushStats().then((s) => { setError(''); setStats(s); setCheckedAt(Date.now()); }, (e: Error) => setError(e.message)), []);
+  useEffect(() => {
+    // Opening this page also sets the sender up on its first run (keys and its own address), then shows the numbers.
+    void wakePushSender().then(() => load());
+  }, [load]);
+
+  const send = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      await sendPush(title, body, url);
+      setTitle('');
+      setBody('');
+      setNote({ text: 'Sent. Devices that allow messages from Pit Wall get it within a minute.' });
+      await load();
+    } catch (e) {
+      setNote({ text: `Could not send it: ${(e as Error).message}`, err: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="push-admin-h">
+      <h2 id="push-admin-h" className="h2 sm" style={{ marginBottom: 8 }}>Phone notifications</h2>
+      <p className="muted admin-sub">
+        Devices that turned on phone notifications (Settings) get session reminders and results automatically. Send a message only when it matters: it
+        reaches people even when Pit Wall is closed. At most 10 an hour.
+      </p>
+      {error && <p className="acct-msg err" role="alert">Could not load notifications: {error}</p>}
+      {stats && (
+        <div className="admin-grid">
+          <Stat label="Devices" value={stats.devices} />
+          <Stat label="With reminders" value={stats.reminders} />
+          <Stat label="With results" value={stats.results} />
+          <Stat label="With messages" value={stats.news} />
+        </div>
+      )}
+      {stats && !stats.ready && (
+        <p className="acct-msg err" role="alert" style={{ marginTop: 0, marginBottom: 12 }}>
+          The sender is not set up yet: create the push Edge Function (docs/NOTIFICATIONS.md), then reload this page. Until then nothing is sent.
+        </p>
+      )}
+      {stats?.last_run_at && <p className="hint" style={{ margin: '0 0 12px' }}>The sender last checked {ago(stats.last_run_at, checkedAt)}.</p>}
+      <form
+        className="form notice-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (title.trim() && body.trim()) void send();
+        }}
+      >
+        <label>
+          Title
+          <input className="input" maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Race start delayed" />
+        </label>
+        <label>
+          Message
+          <textarea className="input" maxLength={180} value={body} onChange={(e) => setBody(e.target.value)} aria-describedby="push-left" />
+        </label>
+        <span id="push-left" className="hint">{180 - body.length} characters left</span>
+        <div className="row">
+          <label>
+            Opens
+            <select className="input" value={url} onChange={(e) => setUrl(e.target.value)}>
+              {PUSH_LINKS.map((l) => (
+                <option key={l.url} value={l.url}>{l.label}</option>
+              ))}
+            </select>
+          </label>
+          <button className="btn primary" type="submit" disabled={busy || !title.trim() || !body.trim()}>
+            {busy ? 'Sending…' : `Send to ${stats ? stats.news : 'all'} device${stats?.news === 1 ? '' : 's'}`}
+          </button>
+        </div>
+      </form>
+      {note && <p className={note.err ? 'acct-msg err' : 'acct-msg'} role={note.err ? 'alert' : 'status'}>{note.text}</p>}
+      {stats && (stats.recent.length > 0 || stats.automatic.length > 0) && (
+        <div className="admin-lists" style={{ marginTop: 14 }}>
+          <div>
+            <h3>Latest messages</h3>
+            {stats.recent.length ? (
+              <ol>
+                {stats.recent.map((r, i) => (
+                  <li key={i}>
+                    {r.title}
+                    <span>{r.sent_at ? `${r.devices ?? 0} sent${r.failed ? `, ${r.failed} failed` : ''}` : 'waiting'} · {when(r.created_at)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>None yet.</p>
+            )}
+          </div>
+          <div>
+            <h3>Latest automatic ones</h3>
+            {stats.automatic.length ? (
+              <ol>
+                {stats.automatic.map((a) => (
+                  <li key={a.key}>
+                    {autoName(a.key)}
+                    <span>{a.devices} sent · {when(a.at)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted" style={{ margin: 0 }}>None yet.</p>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

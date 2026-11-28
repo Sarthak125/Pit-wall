@@ -17,6 +17,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 - **Race and circuit pages:** results, race story, lap time and speed trace comparisons, race pace and tyre wear, pit stops, circuit history and weather.
 - **Drivers:** driver cards with ratings, a compare view, and a page for every driver and team.
 - **Favourites:** a driver and a team followed across the app, with live alerts.
+- **Phone notifications:** session reminders, results and messages from Pit Wall on your lock screen, even when the app is closed (optional, no account needed).
 - **Watching later:** a TV delay to match your stream and a spoiler-free mode.
 - **Optional sign-in** by email link or Google, to keep your favourites, alerts, theme and reminders the same on every device, with super admin, admin and user roles. Admins get a site notice for everyone, feature switches, a feedback inbox, a usage overview, a data health check and an activity log.
 - Works offline once opened, in dark and light themes, and is checked for accessibility (WCAG 2.1 AA) on every deploy.
@@ -62,6 +63,7 @@ Formula 1 has no public official API. Pit Wall uses free community and public so
 | [docs/DATA.md](docs/DATA.md) | Data sources, Pit Wall's own data copies, request limits and loading |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Running locally, tests, deploying, project layout |
 | [docs/SIGN-IN.md](docs/SIGN-IN.md) | Setting up optional sign-in (Supabase) and the roles |
+| [docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md) | Phone notifications: what they send and how to set them up |
 | [docs/DESIGN.md](docs/DESIGN.md) | The design canvas and its boards |
 | [android/README.md](android/README.md) | Building, signing and updating the Android app |
 

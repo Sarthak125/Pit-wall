@@ -48,6 +48,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Phone notifications: shows pushes from the "push" Edge Function and opens the page they link to.
+        importScripts: ['push-sw.js'],
         // The Android app download must reach the server, not be answered with the app page.
         navigateFallbackDenylist: [/\.apk$/],
         runtimeCaching: [

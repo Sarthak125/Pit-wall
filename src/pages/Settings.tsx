@@ -1,4 +1,5 @@
 import { AccountCard } from '../components/AccountCard';
+import { PushCard } from '../components/PushCard';
 import { useAccount } from '../lib/account';
 import { cloudEnabled } from '../lib/cloudConfig';
 import { DelayPicker } from '../components/DelayPicker';
@@ -68,6 +69,7 @@ export function Settings() {
       </section>
       <AccountCard />
       <FavouriteSettings />
+      <PushCard />
       <WatchingLater />
       <Appearance />
       <DataCopy />
