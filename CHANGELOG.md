@@ -20,6 +20,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - Releases are cut only when the owner asks, instead of one per deploy: changes go live straight away and collect here until then. Settings, About shows a build code next to the version, so you can see exactly what is live.
 - README: badges for the latest release and the deploy status.
+- README: the Live Timing summary mentions the knockout times.
 
 ## [1.0.1] - 2026-11-29
 

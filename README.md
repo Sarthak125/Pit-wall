@@ -10,7 +10,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 
 ## Features
 
-- **Live Timing:** timing tower with gaps, sectors and mini-sectors, tyres and pit stops; pit stop predictions (where a car would rejoin) and live championship standings; a track map with flags and sector leaders; the qualifying knockout view; tyre strategy, positions and gap charts; team radio; and every FIA message explained. During live sessions it reads Formula 1's own free timing feed.
+- **Live Timing:** timing tower with gaps, sectors and mini-sectors, tyres and pit stops; pit stop predictions (where a car would rejoin) and live championship standings; a track map with flags and sector leaders; the qualifying knockout view, with the cut-off times and pole (projected before each part) and the 107% time; tyre strategy, positions and gap charts; team radio; and every FIA message explained. During live sessions it reads Formula 1's own free timing feed.
 - **Dashboard:** the next or current session, your favourite driver and team, the title fight and the weekend forecast.
 - **Standings:** both championships with movement since the last race, ties explained, and what is still to play for.
 - **Calendar:** race-week board, timeline, month, week and upcoming views, session reminders and calendar files.
