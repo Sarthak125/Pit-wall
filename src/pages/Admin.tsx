@@ -586,6 +586,9 @@ function FeedbackCard({ isSuper }: { isSuper: boolean }) {
 
 /* ---------- Activity log ---------- */
 
+/** The log stores a switch by its key (f1_feed); show its name instead. */
+const switchNames = (detail: string) => SWITCHES.reduce((d, sw) => (d.startsWith(sw.key) ? sw.name + d.slice(sw.key.length) : d), detail);
+
 function ActivityCard() {
   const [rows, setRows] = useState<ActivityEntry[] | null>(null);
   const [error, setError] = useState('');
@@ -619,7 +622,7 @@ function ActivityCard() {
                   <td className="log-detail">
                     {r.action[0].toUpperCase() + r.action.slice(1)}
                     {r.target_email ? `: ${r.target_email}` : ''}
-                    {r.detail ? <span className="faint"> ({r.detail})</span> : null}
+                    {r.detail ? <span className="faint"> ({switchNames(r.detail)})</span> : null}
                   </td>
                 </tr>
               ))}

@@ -491,7 +491,7 @@ test('admins switch a feature off with a reason, handle feedback and see it all 
   // Far down a long page on the phone layout (which is zoomed), a mouse click lands off target in the test browser; press it with the keyboard.
   await log.getByRole('button', { name: 'Refresh' }).focus();
   await page.keyboard.press('Enter');
-  await expect(log).toContainText('Switched off (f1_feed: Feed drops every few laps)');
+  await expect(log).toContainText('Switched off (Formula 1 live feed: Feed drops every few laps)');
   await expect(log).toContainText('Marked feedback done (#7)');
   const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);

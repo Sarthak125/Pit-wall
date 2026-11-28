@@ -1341,5 +1341,5 @@ html { zoom: 1.1; }
 .sw-item.off { border-color: var(--amber-line); background: var(--amber-bg-2); }
 .sw-item .hint { display: block; }
 .sw-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
-.sw-note label { flex: 1 1 240px; }
+.sw-note label { flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
 .log-detail { white-space: normal; overflow-wrap: anywhere; max-width: 360px; }
