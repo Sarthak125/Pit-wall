@@ -32,8 +32,8 @@ For local work, copy `.env.example` to `.env.local` and fill in the same values.
 
 Everyone who signs in is a normal user. On top of that there is exactly one **super admin** and up to **5 admins**, set up by [`supabase/migrations/0002_roles.sql`](../supabase/migrations/0002_roles.sql) (run it after `0001`). The database enforces all of this, not just the app: the public key cannot write roles, only one super admin can exist, a sixth admin is refused, and the super admin account cannot be deleted from the app.
 
-- **Super admin:** everything admins can do, plus making people admins or normal users again, and removing a normal user's account (their sign-in and saved settings) after a confirmation. To remove an admin, make them a normal user first.
-- **Admins:** the Admin page (Settings, Account, Open the Admin page): the site notice, the usage overview, data health and the list of accounts (email, role, join date, last sign-in). They cannot change roles or remove accounts.
+- **Super admin:** everything admins can do, plus making people admins or normal users again, and removing a normal user's account (their sign-in and saved settings) after a confirmation, and deleting feedback (for spam). To remove an admin, make them a normal user first.
+- **Admins:** the Admin page (the Admin tab, or the account menu): the site notice, feature switches, feedback, the usage overview, data health, the list of accounts (email, role, join date, last sign-in) and the activity log. They cannot change roles, remove accounts or delete feedback.
 - **Users:** no Admin page.
 
 ### Admin tools
@@ -44,6 +44,12 @@ Set up by [`supabase/migrations/0003_admin_tools.sql`](../supabase/migrations/00
 - **Usage:** number of accounts, new and signed-in accounts in the last 7 days, accounts with saved settings, and the five most-followed drivers and teams. Totals only; people who use Pit Wall without an account are not counted (Pit Wall has no visitor tracking).
 - **Data health:** when Pit Wall's own copies (Jolpica, the OpenF1 backup and driver photos) were last refreshed, marked up to date (within 4 hours), behind (up to 12) or out of date, plus when the running app was built. These files are public, so this part needs no database access. **Refresh the copies on GitHub** opens the deploy job, where someone with write access to the repository chooses **Run workflow**; the app cannot start it, as that would need a GitHub key in the page.
 - **Remove account** (super admin only): deletes a normal user's sign-in and saved settings, after a confirmation. It cannot remove the super admin, an admin, or your own account.
+
+Set up by [`supabase/migrations/0004_log_feedback_switches.sql`](../supabase/migrations/0004_log_feedback_switches.sql) (run it after `0003`, once):
+
+- **Feature switches:** turn a data source off for everyone if it misbehaves, with an optional reason: the **Formula 1 live feed** (Live Timing then uses OpenF1 only), the **Jolpica copy** (results and standings then come straight from Jolpica) and the **OpenF1 backup**. Everything is on unless switched off. Browsers check the switches with the public key every ten minutes or so and remember the last answer, so a change reaches open pages within about ten minutes, or at once on reload; if the server cannot be reached, everything stays on.
+- **Feedback inbox:** How to use has a **Send feedback** form (a bug, an idea or something else, with an optional email for a reply), which works without an account. Admins read the messages on the Admin page and mark them handled; the super admin can delete spam. What is stored: the message, the page, the app version, the optional contact address and, if signed in, the account. Limits: 5 messages an hour per account (and per device), 60 an hour in all, and at most 1,000 waiting.
+- **Activity log:** every admin action (roles changed, notice posted or removed, account removed, switch changed, feedback handled or deleted) with who did it and when. Admins can read the last 100; nobody can change or delete entries from the app; entries are kept for a year.
 
 To make yourself the super admin: sign in to Pit Wall once so your account exists, then run this in the Supabase SQL editor with your own address (it is deliberately not stored in this repository):
 

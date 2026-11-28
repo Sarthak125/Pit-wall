@@ -184,6 +184,89 @@ export async function postNotice(message: string, tone: 'info' | 'warning', expi
   if (error) throw new Error(error.message);
 }
 
+export interface ActivityEntry {
+  at: string;
+  actor_email: string | null;
+  action: string;
+  target_email: string | null;
+  detail: string | null;
+}
+
+/** The newest admin actions, newest first (admins only). */
+export async function loadActivity(max = 100): Promise<ActivityEntry[]> {
+  if (!sb) throw new Error('Not signed in');
+  const { data, error } = await sb.rpc('admin_activity', { max_rows: max });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ActivityEntry[];
+}
+
+export type FeedbackKind = 'bug' | 'idea' | 'other';
+
+export interface FeedbackItem {
+  id: number;
+  created_at: string;
+  kind: FeedbackKind;
+  message: string;
+  contact: string | null;
+  page: string | null;
+  app_version: string | null;
+  account_email: string | null;
+  status: 'new' | 'done';
+  handled_at: string | null;
+}
+
+/** Feedback for the Admin page, newest first: waiting only, or everything (admins only). */
+export async function loadFeedback(includeDone: boolean): Promise<FeedbackItem[]> {
+  if (!sb) throw new Error('Not signed in');
+  const { data, error } = await sb.rpc('admin_feedback', { include_done: includeDone });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as FeedbackItem[];
+}
+
+export async function markFeedback(id: number, done: boolean): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('set_feedback_done', { feedback_id: id, done });
+  if (error) throw new Error(error.message);
+}
+
+/** Deletes a feedback message, for spam (super admin only). */
+export async function deleteFeedbackItem(id: number): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('delete_feedback', { feedback_id: id });
+  if (error) throw new Error(error.message);
+}
+
+/** Turns a feature switch on or off for everyone (admins only). */
+export async function setSwitch(feature: string, enabled: boolean, note: string): Promise<void> {
+  if (!sb) throw new Error('Not signed in');
+  const { error } = await sb.rpc('set_feature', { feature, enabled, note: note.trim() || null });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Sends feedback to the admins. Anyone can, signed in or not: signed in, it goes with the account (so the per-account
+ * limit applies); otherwise it is sent with the public key only, without loading the sign-in code.
+ */
+export async function sendFeedback(kind: FeedbackKind, message: string, contact: string, page: string): Promise<void> {
+  const body = { kind, message: message.trim(), contact: contact.trim() || null, page: page.slice(0, 100), app_version: `${__APP_VERSION__} (${__APP_BUILD__})` };
+  if (sb && state.status === 'signed-in') {
+    const { error } = await sb.rpc('send_feedback', body);
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { url, key } = cloudConfig();
+  const res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/rpc/send_feedback`, {
+    method: 'POST',
+    headers: { apikey: key, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { message?: string } | null;
+    throw new Error(err?.message || `the server answered ${res.status}`);
+  }
+}
+
 /** Removes a normal user's account and saved settings (super admin only; the server enforces who can be removed). */
 export async function removeMember(target: string): Promise<void> {
   if (!sb) throw new Error('Not signed in');

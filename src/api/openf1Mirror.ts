@@ -7,6 +7,7 @@
  */
 import { fetchJson, RateLimiter, sleep } from './http';
 import { openf1Key } from '../lib/mirrorKey';
+import { featureOn } from './switches';
 
 type Params = Record<string, string | number | undefined>;
 
@@ -30,6 +31,8 @@ function getKeys() {
 
 /** The copy's answer to an OpenF1 request, or null when the copy does not have it (the caller then asks OpenF1). */
 export async function openf1FromCopy<T>(endpoint: string, params: Params, signal?: AbortSignal): Promise<T[] | null> {
+  // Admins can switch the backup off for everyone (Admin page).
+  if (!featureOn('openf1_backup')) return null;
   const key = openf1Key(endpoint, params);
   if (!key) return null;
   const keys = await getKeys();

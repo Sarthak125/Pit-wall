@@ -47,3 +47,21 @@ describe('site notice', () => {
     expect(readNotice([{ ...row, message: 'a'.repeat(400) }], NOW)?.message).toHaveLength(280);
   });
 });
+
+import { readSwitches } from '../../src/api/switches';
+
+describe('feature switches from the server', () => {
+  it('keeps known switches and ignores anything else', () => {
+    const rows = [
+      { key: 'f1_feed', enabled: false, note: 'Feed drops', updated_at: '2026-11-29T10:00:00Z' },
+      { key: 'jolpica_copy', enabled: true, note: null, updated_at: '2026-11-29T10:00:00Z' },
+      { key: 'made_up', enabled: false },
+      { key: 'openf1_backup', enabled: 'no' },
+      null,
+    ];
+    const out = readSwitches(rows);
+    expect(Object.keys(out).sort()).toEqual(['f1_feed', 'jolpica_copy']);
+    expect(out.f1_feed).toEqual({ key: 'f1_feed', enabled: false, note: 'Feed drops', updated_at: '2026-11-29T10:00:00Z' });
+    expect(readSwitches({ nope: true })).toEqual({});
+  });
+});

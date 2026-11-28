@@ -32,13 +32,21 @@ interface Server {
   calls: string[];
   notice: { message: string; tone: string; expires_at: string | null; updated_at: string } | null;
   posts: unknown[];
+  flags: { key: string; enabled: boolean; note: string | null; updated_at: string }[];
+  feedback: { id: number; created_at: string; kind: string; message: string; contact: string | null; page: string | null; app_version: string | null; account_email: string | null; status: string; handled_at: string | null }[];
+  sent: { body: Record<string, unknown>; auth: string }[];
+  log: { at: string; actor_email: string | null; action: string; target_email: string | null; detail: string | null }[];
 }
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
 
 async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member['role'] = 'user', members: Member[] = []): Promise<Server> {
-  const s: Server = { row, saves: [], calls: [], role, members, notice: null, posts: [] };
+  const s: Server = {
+    row, saves: [], calls: [], role, members, notice: null, posts: [], sent: [], log: [], feedback: [],
+    flags: ['f1_feed', 'jolpica_copy', 'openf1_backup'].map((key) => ({ key, enabled: true, note: null, updated_at: '2026-11-20T10:00:00Z' })),
+  };
+  const ok = (route: Route) => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
   let n = 0;
   await page.route(`${SB}/**`, async (route) => {
     const req = route.request();
@@ -71,6 +79,41 @@ async function fakeSupabase(page: Page, row: Server['row'] = null, role: Member[
       const m = s.members.find((x) => x.user_id === target)!;
       m.role = make_admin ? 'admin' : 'user';
       return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } });
+    }
+    if (url.pathname === '/rest/v1/feature_flags' && req.method() === 'GET') return json(route, s.flags);
+    if (url.pathname === '/rest/v1/rpc/set_feature') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      const { feature, enabled, note } = req.postDataJSON() as { feature: string; enabled: boolean; note: string | null };
+      const f = s.flags.find((x) => x.key === feature)!;
+      Object.assign(f, { enabled, note, updated_at: '2026-11-22T08:00:00Z' });
+      s.log.unshift({ at: '2026-11-22T08:00:00Z', actor_email: 'fan@example.com', action: enabled ? 'switched on' : 'switched off', target_email: null, detail: note ? `${feature}: ${note}` : feature });
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/send_feedback') {
+      s.sent.push({ body: req.postDataJSON() as Record<string, unknown>, auth: req.headers()['authorization'] ?? '' });
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/admin_feedback') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      const { include_done } = req.postDataJSON() as { include_done: boolean };
+      return json(route, s.feedback.filter((f) => include_done || f.status === 'new'));
+    }
+    if (url.pathname === '/rest/v1/rpc/set_feedback_done') {
+      const { feedback_id, done } = req.postDataJSON() as { feedback_id: number; done: boolean };
+      const f = s.feedback.find((x) => x.id === feedback_id)!;
+      f.status = done ? 'done' : 'new';
+      s.log.unshift({ at: '2026-11-22T08:00:00Z', actor_email: 'fan@example.com', action: done ? 'marked feedback done' : 'reopened feedback', target_email: null, detail: `#${feedback_id}` });
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/delete_feedback') {
+      if (s.role !== 'super_admin') return json(route, { message: 'only the super admin can delete feedback', code: 'P0001' }, 400);
+      const { feedback_id } = req.postDataJSON() as { feedback_id: number };
+      s.feedback = s.feedback.filter((x) => x.id !== feedback_id);
+      return ok(route);
+    }
+    if (url.pathname === '/rest/v1/rpc/admin_activity') {
+      if (s.role === 'user') return json(route, { message: 'admins only', code: 'P0001' }, 400);
+      return json(route, s.log);
     }
     if (url.pathname === '/rest/v1/site_notice' && req.method() === 'GET') return json(route, s.notice ? [s.notice] : []);
     if (url.pathname === '/rest/v1/rpc/set_site_notice') {
@@ -123,12 +166,12 @@ async function setUp(page: Page, opts: { signedIn?: boolean; settings?: object; 
 const card = (page: Page) => page.locator('section[aria-labelledby="account-h"]');
 const future = AT.getTime() + 6 * 24 * 3600_000;
 
-test('signed out: nothing is sent to the account service until you ask for a link (apart from reading the site notice)', async ({ page }) => {
+test('signed out: nothing is sent to the account service until you ask for a link (apart from reading the notice and switches)', async ({ page }) => {
   const errors = await setUp(page);
   const server = await fakeSupabase(page);
   await page.goto('#/settings');
   await expect(card(page)).toContainText('Optional. Sign in');
-  await expect.poll(() => server.calls).toEqual(['GET /rest/v1/site_notice']);
+  await expect.poll(() => [...server.calls].sort()).toEqual(['GET /rest/v1/feature_flags', 'GET /rest/v1/site_notice']);
   await card(page).getByLabel('Email').fill('fan@example.com');
   await card(page).getByRole('button', { name: 'Email me a sign-in link' }).click();
   await expect(card(page)).toContainText('Check fan@example.com for a sign-in link');
@@ -392,5 +435,78 @@ test('a normal user gets the badge but no Admin tab', async ({ page }) => {
   await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Account: signed in as fan@example.com' }).click();
   await expect(page.locator('.account-panel').getByRole('link', { name: 'Admin page' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('anyone can send feedback from How to use, without an account', async ({ page }) => {
+  const errors = await setUp(page);
+  const server = await fakeSupabase(page);
+  await page.goto('#/help');
+  const form = page.locator('section#feedback');
+  await expect(form).toContainText('You do not need an account.');
+  await form.getByLabel('What is it about?').selectOption('idea');
+  await form.getByLabel('Your message').fill('Please add a pit window chart.');
+  await form.getByLabel('Email for a reply (optional)').fill('reply@example.com');
+  await form.getByRole('button', { name: 'Send feedback' }).click();
+  await expect(form).toContainText('Thank you. Your message has been sent');
+  expect(server.sent).toHaveLength(1);
+  expect(server.sent[0].body).toMatchObject({ kind: 'idea', message: 'Please add a pit window chart.', contact: 'reply@example.com', page: '#/help' });
+  expect(server.sent[0].auth).toBe('');
+  await expect(form.getByLabel('Your message')).toHaveValue('');
+  const res = await new AxeBuilder({ page }).include('section#feedback').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('admins switch a feature off with a reason, handle feedback and see it all in the activity log', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  const server = await fakeSupabase(page, null, 'super_admin', [{ ...member(0, 'super_admin'), email: 'fan@example.com' }, member(1)]);
+  server.feedback = [
+    { id: 7, created_at: '2026-11-22T07:00:00Z', kind: 'bug', message: 'The map froze on lap 12.', contact: 'reply@example.com', page: '#/live', app_version: '1.0.1 (abc1234)', account_email: null, status: 'new', handled_at: null },
+    { id: 8, created_at: '2026-11-22T07:30:00Z', kind: 'other', message: 'Buy cheap watches', contact: null, page: '#/', app_version: '1.0.1 (abc1234)', account_email: null, status: 'new', handled_at: null },
+  ];
+  await fakeCopies(page);
+  await page.goto('#/admin');
+  const sw = page.locator('section[aria-labelledby="switches-h"]');
+  await expect(sw.locator('.sw-item').first()).toContainText('Formula 1 live feed');
+  await sw.locator('.sw-item').first().getByLabel('Reason (optional, shown to admins)').fill('Feed drops every few laps');
+  await sw.getByRole('button', { name: 'Switch off: Formula 1 live feed' }).click();
+  await expect(sw).toContainText('Formula 1 live feed is now off for everyone.');
+  await expect(sw.locator('.sw-item').first()).toContainText('Reason: Feed drops every few laps');
+  await expect(sw.getByRole('button', { name: 'Switch on: Formula 1 live feed' })).toBeVisible();
+
+  const fb = page.locator('section[aria-labelledby="feedback-h"]');
+  await expect(fb).toContainText('2 messages waiting');
+  await expect(fb).toContainText('Reply to: reply@example.com');
+  await fb.locator('.fb-item', { hasText: 'The map froze' }).getByRole('button', { name: 'Mark handled' }).click();
+  await expect(fb).toContainText('1 message waiting');
+  await fb.locator('.fb-item', { hasText: 'Buy cheap watches' }).getByRole('button', { name: 'Delete' }).click();
+  await fb.getByRole('group', { name: 'Delete this message' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(fb).toContainText('Nothing waiting.');
+  await fb.getByLabel('Show handled messages too').check();
+  await expect(fb.locator('.fb-item')).toHaveCount(1);
+  await expect(fb).toContainText('Handled');
+
+  const log = page.locator('section[aria-labelledby="log-h"]');
+  // Far down a long page on the phone layout (which is zoomed), a mouse click lands off target in the test browser; press it with the keyboard.
+  await log.getByRole('button', { name: 'Refresh' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(log).toContainText('Switched off (f1_feed: Feed drops every few laps)');
+  await expect(log).toContainText('Marked feedback done (#7)');
+  const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('an admin cannot delete feedback (only the super admin can)', async ({ page }) => {
+  const errors = await setUp(page, { signedIn: true });
+  const server = await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }]);
+  server.feedback = [{ id: 1, created_at: '2026-11-22T07:00:00Z', kind: 'idea', message: 'More charts', contact: null, page: '#/', app_version: null, account_email: null, status: 'new', handled_at: null }];
+  await fakeCopies(page);
+  await page.goto('#/admin');
+  const fb = page.locator('section[aria-labelledby="feedback-h"]');
+  await expect(fb).toContainText('More charts');
+  await expect(fb.getByRole('button', { name: 'Mark handled' })).toBeVisible();
+  await expect(fb.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

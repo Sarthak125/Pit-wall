@@ -139,6 +139,25 @@ test('during a live race with OpenF1 paused, Live Timing reads F1\'s feed', asyn
   expect(errors).toEqual([]);
 });
 
+test('when an admin has switched F1\'s feed off, Live Timing does not connect to it', async ({ page }) => {
+  const errors = await setUp(page, new Date('2026-11-22T04:30:00Z'));
+  // A returning visitor: the switch was already read on an earlier visit, and the server still says off.
+  await page.addInitScript(() => localStorage.setItem('pitwall:switches', JSON.stringify({ f1_feed: { key: 'f1_feed', enabled: false, note: null, updated_at: '2026-11-22T04:00:00Z' } })));
+  await page.route(/pitwall-test\.supabase\.co\/rest\/v1\/feature_flags/, (r) =>
+    r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ key: 'f1_feed', enabled: false, note: null, updated_at: '2026-11-22T04:00:00Z' }]) }),
+  );
+  let sockets = 0;
+  await page.routeWebSocket(/livetiming\.formula1\.com/, () => {
+    sockets++;
+  });
+  await page.goto('#/live');
+  await expect(page.locator('.session-bar')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(3_000);
+  expect(sockets).toBe(0);
+  await expect(page.locator('.feed-note')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('when F1\'s feed drops, the last timing stays up and the status pill offers a retry', async ({ page }) => {
   const snapshot = JSON.parse(readFileSync('tests/fixtures/feed-snapshot.json', 'utf8'));
   const errors = await setUp(page, new Date('2026-11-22T04:30:00Z'));

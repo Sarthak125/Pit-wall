@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { checkNotice, getNotice, onNoticeChange } from '../api/notice';
+import { checkSwitches } from '../api/switches';
 
 const DISMISSED = 'pitwall:notice-dismissed';
 
@@ -16,10 +17,15 @@ export function SiteNoticeBar() {
   const notice = useSyncExternalStore(onNoticeChange, getNotice);
   const [dismissed, setDismissed] = useState(readDismissed);
 
+  // The admins' feature switches are checked on the same schedule as the notice.
   useEffect(() => {
     void checkNotice(true);
+    void checkSwitches(true);
     const again = () => {
-      if (document.visibilityState === 'visible') void checkNotice();
+      if (document.visibilityState === 'visible') {
+        void checkNotice();
+        void checkSwitches();
+      }
     };
     const timer = window.setInterval(again, 60_000);
     document.addEventListener('visibilitychange', again);

@@ -19,6 +19,9 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - **Continue with Google:** sign in with a Google account as well as by email link. While Pit Wall's Google app is in testing, only listed test accounts can use it.
 - **Admin tools:** admins can post a short **site notice** shown at the top of every page (information or warning, for a set time or until removed), see a **usage** overview (accounts, new and active this week, most-followed drivers and teams) and **data health** (when Pit Wall's own data copies were last refreshed). The super admin can also **remove** a normal user's account after confirming. Needs `supabase/migrations/0003_admin_tools.sql` run once.
 - **Account button in the top bar:** **Sign in** when signed out; when signed in, a round badge with your initial opens a small menu with the account you are signed in as, your role, Settings, the Admin page (admins) and Sign out. Admins also get an **Admin** tab next to Drivers. On a phone the badge takes the Settings button's place.
+- **Feedback:** a **Send feedback** form on How to use (bug, idea or other, optional email for a reply), no account needed. Admins read and handle the messages on the Admin page.
+- **Feature switches:** admins can turn the Formula 1 live feed, the Jolpica copy or the OpenF1 backup off for everyone if one misbehaves, with a reason, without a code change.
+- **Activity log:** the Admin page lists every admin action with who did it and when. Needs `supabase/migrations/0004_log_feedback_switches.sql` run once.
 
 ### Changed
 

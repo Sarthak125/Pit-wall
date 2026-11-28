@@ -12,6 +12,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { getSettings } from '../lib/settings';
+import { useFeature } from './switches';
 
 const URL = 'wss://livetiming.formula1.com/signalrcore';
 const RS = '\x1e';
@@ -402,7 +403,9 @@ export const f1Feed = new F1LiveFeed();
 
 /** F1's live feed while `enabled` (connects on first use, disconnects a minute after the last user leaves). */
 export function useF1Feed(enabled: boolean): FeedSnapshot | null {
-  useEffect(() => (enabled ? f1Feed.use() : undefined), [enabled]);
+  // Admins can switch the feed off for everyone (Admin page); Live Timing then uses OpenF1 only.
+  const on = useFeature('f1_feed') && enabled;
+  useEffect(() => (on ? f1Feed.use() : undefined), [on]);
   const snap = useSyncExternalStore(f1Feed.subscribe, f1Feed.get);
-  return enabled ? snap : null;
+  return on ? snap : null;
 }

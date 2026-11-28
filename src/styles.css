@@ -1327,3 +1327,19 @@ html { zoom: 1.1; }
   .topbar-tools.signed-in .settings-btn { display: none; }
   .account-signin { display: none; }
 }
+
+/* Feedback form (How to use) and the Admin page's feedback, switches and log */
+.feedback-form textarea { width: 100%; min-height: 110px; resize: vertical; font: inherit; }
+.fb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fb-item { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.fb-item.done { opacity: .75; }
+.fb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.fb-msg { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sw-list { display: grid; gap: 10px; }
+.sw-item { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.sw-item.off { border-color: var(--amber-line); background: var(--amber-bg-2); }
+.sw-item .hint { display: block; }
+.sw-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.sw-note label { flex: 1 1 240px; }
+.log-detail { white-space: normal; overflow-wrap: anywhere; max-width: 360px; }

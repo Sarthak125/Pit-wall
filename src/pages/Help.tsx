@@ -3,6 +3,7 @@ import { Footer } from '../components/Shell';
 import { href } from '../lib/router';
 import { TYRE } from '../lib/teams';
 import { cloudEnabled } from '../lib/cloudConfig';
+import { FeedbackForm } from '../components/FeedbackForm';
 
 const SECTIONS = [
   { id: 'start', label: 'Getting started' },
@@ -11,6 +12,7 @@ const SECTIONS = [
   { id: 'later', label: 'Watching later' },
   { id: 'planning', label: 'Planning ahead' },
   { id: 'faq', label: 'Questions' },
+  { id: 'feedback', label: 'Send feedback' },
 ];
 
 /** Jumps within the page without touching the hash, which holds the route. */
@@ -32,7 +34,7 @@ export function Help() {
           and team. This page explains the parts that are not obvious at first glance.
         </p>
         <nav className="help-toc" aria-label="On this page">
-          {SECTIONS.map((s) => (
+          {SECTIONS.filter((s) => s.id !== 'feedback' || cloudEnabled()).map((s) => (
             <button key={s.id} type="button" className="tab" onClick={() => jump(s.id)}>
               {s.label}
             </button>
@@ -248,7 +250,7 @@ export function Help() {
           <dt>Do I need an account?</dt>
           <dd>
             No. Everything works without one.{' '}
-            {cloudEnabled() && 'Signing in (Settings, Account, by email link) is optional and only keeps your settings the same on every device. '}
+            {cloudEnabled() && 'Signing in (Settings, Account, by email link or Google) is optional and only keeps your settings the same on every device. '}
             An OpenF1 token (from its paid supporter plan) is also optional and goes in Settings. It is stored only on this device and sent only to
             OpenF1.
           </dd>
@@ -267,6 +269,12 @@ export function Help() {
           <dd>No. Pit Wall is an unofficial fan project, not affiliated with Formula 1, the FIA or any team.</dd>
         </dl>
       </Section>
+      {cloudEnabled() && (
+        <Section id="feedback" title="Send feedback">
+          <p className="muted" style={{ marginTop: 0 }}>Found something wrong, or have an idea? Tell Pit Wall’s admins here. You do not need an account.</p>
+          <FeedbackForm />
+        </Section>
+      )}
       <Footer />
     </>
   );

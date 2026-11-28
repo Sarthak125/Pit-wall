@@ -277,11 +277,11 @@ Jolpica can take hours to publish a race, or longer when it is having trouble. U
 
 ### How to use
 
-The **?** button in the header (next to Settings) opens a guide to the app, also linked from the footer of every page. It covers getting started (favourites, installing, alerts), race day (where live data comes from, the feed status pill, what needs F1 TV), reading Live Timing (mini-sector, sector, tyre and fastest-lap colours, the tags and columns, qualifying, long runs and the race charts), watching later (TV delay and spoiler-free mode), planning ahead and common questions. The examples on it use the same styles as the app.
+The **?** button in the header (next to Settings) opens a guide to the app, also linked from the footer of every page. It covers getting started (favourites, installing, alerts), race day (where live data comes from, the feed status pill, what needs F1 TV), reading Live Timing (mini-sector, sector, tyre and fastest-lap colours, the tags and columns, qualifying, long runs and the race charts), watching later (TV delay and spoiler-free mode), planning ahead and common questions, and ends with a **Send feedback** form (a bug, an idea or something else, with an optional email for a reply; no account needed) whose messages go to the admins. The examples on it use the same styles as the app.
 
 ### Settings
 
-- **Account (optional):** sign in by email link or with Google so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. When signed in, a round badge with your initial in the top right opens a menu with your account, role, Settings, the Admin page (admins) and Sign out; signed out, the same place shows **Sign in**. The super admin and admins also get an **Admin** tab and a link to the Admin page: the site notice, usage, data health and accounts (see [Admin tools](SIGN-IN.md#admin-tools)). Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
+- **Account (optional):** sign in by email link or with Google so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. When signed in, a round badge with your initial in the top right opens a menu with your account, role, Settings, the Admin page (admins) and Sign out; signed out, the same place shows **Sign in**. The super admin and admins also get an **Admin** tab and a link to the Admin page: the site notice, feature switches, feedback, usage, data health, accounts and the activity log (see [Admin tools](SIGN-IN.md#admin-tools)). Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
 - Favourite driver and favourite team.
 - Alerts on or off, and device notifications.
 - Live track map on the Favourites driver page on or off (Live Timing always has its own map).
@@ -298,7 +298,7 @@ Settings are saved on each device. When signed in, the ones listed under Account
 
 - Laptop layout with a top menu; tablet and phone layout with a bottom menu and large touch targets.
 - **On phones** (screens under 600px wide):
-  - The header fits on one row: logo, season picker, refresh, **?** (How to use) and settings, down to 360px wide.
+  - The header fits on one row: logo, season picker, refresh, **?** (How to use) and settings (or, signed in, the account badge), down to 360px wide.
   - The bottom menu uses short labels: Home, Live, Faves, Standings, Calendar, Drivers.
   - Cards, padding and headings are a little tighter, and every page fits the screen width with no sideways scrolling (checked at 390px and 360px wide).
   - Wide tables such as the timing tower swipe sideways, with POS and DRIVER pinned on the left.

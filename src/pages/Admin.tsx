@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { listMembers, loadUsage, MAX_ADMINS, postNotice, removeMember, setAdmin, useAccount, type Member, type UsageStats } from '../lib/account';
+import {
+  deleteFeedbackItem, listMembers, loadActivity, loadFeedback, loadUsage, markFeedback, MAX_ADMINS, postNotice, removeMember, setAdmin, setSwitch,
+  useAccount, type ActivityEntry, type FeedbackItem, type Member, type UsageStats,
+} from '../lib/account';
+import { checkSwitches, getSwitches, onSwitchesChange, SWITCHES, type SwitchKey } from '../api/switches';
 import { getNotice, onNoticeChange, refreshNotice } from '../api/notice';
 import { ago, freshness, NOTICE_LENGTHS, NOTICE_MAX, noticeEnd, type Freshness, type NoticeLength, type NoticeTone } from '../lib/adminTools';
 import { Footer } from '../components/Shell';
@@ -41,15 +45,19 @@ export function Admin() {
         <h1 id="admin-h" className="h2" style={{ marginBottom: 8 }}>Admin</h1>
         <p className="muted" style={{ margin: 0 }}>
           {isSuper
-            ? `You are the super admin. You can post the site notice, make up to ${MAX_ADMINS} people admins and remove accounts.`
-            : 'You are an admin. You can post the site notice and see usage and data health; only the super admin can change admins or remove accounts.'}{' '}
+            ? `You are the super admin. You can do everything admins can, make up to ${MAX_ADMINS} people admins, remove accounts and delete feedback.`
+            : 'You are an admin. You can post the site notice, use the feature switches, handle feedback and see usage, data health and the activity log; only the super admin can change admins or remove accounts.'}{' '}
+          Every admin action is recorded in the activity log.
           Email addresses here are personal data: use them only to run Pit Wall.
         </p>
       </section>
       <NoticeCard />
+      <SwitchesCard />
+      <FeedbackCard isSuper={isSuper} />
       <UsageCard />
       <DataHealthCard />
       <MembersCard isSuper={isSuper} myEmail={a.email} />
+      <ActivityCard />
       <Footer />
     </>
   );
@@ -417,6 +425,211 @@ function MembersCard({ isSuper, myEmail }: { isSuper: boolean; myEmail: string |
           Removing an account deletes that person's sign-in and saved settings. They can sign up again later. To remove an admin, make them a normal user first.
         </p>
       )}
+    </section>
+  );
+}
+
+/* ---------- Feature switches ---------- */
+
+function SwitchesCard() {
+  const states = useSyncExternalStore(onSwitchesChange, getSwitches);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState<{ text: string; err?: boolean } | null>(null);
+
+  useEffect(() => {
+    void checkSwitches(true);
+  }, []);
+
+  const flip = async (key: SwitchKey, enabled: boolean) => {
+    setBusy(key);
+    setNote(null);
+    try {
+      await setSwitch(key, enabled, enabled ? '' : notes[key] ?? '');
+      await checkSwitches(true);
+      const name = SWITCHES.find((s) => s.key === key)!.name;
+      setNote({ text: `${name} is now ${enabled ? 'on' : 'off'} for everyone. Open pages pick this up within about ten minutes, or when reloaded.` });
+      setNotes((n) => ({ ...n, [key]: '' }));
+    } catch (e) {
+      setNote({ text: `Could not change the switch: ${(e as Error).message}`, err: true });
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="switches-h">
+      <h2 id="switches-h" className="h2 sm" style={{ marginBottom: 8 }}>Feature switches</h2>
+      <p className="muted admin-sub">Turn a data source off for everyone if it misbehaves, without a code change. Everything is on unless switched off here.</p>
+      <div className="sw-list">
+        {SWITCHES.map((sw) => {
+          const st = states[sw.key];
+          const on = st?.enabled !== false;
+          return (
+            <div key={sw.key} className={`sw-item${on ? '' : ' off'}`}>
+              <div>
+                <b>{sw.name}</b> <span className={`pill ${on ? 'tone-green' : 'tone-amber'}`}>{on ? 'On' : 'Off'}</span>
+                <span className="hint">{sw.what}</span>
+                {!on && st?.note && <span className="hint">Reason: {st.note}</span>}
+                {st?.updated_at && <span className="hint">Last changed {when(st.updated_at)}</span>}
+              </div>
+              {on ? (
+                <div className="sw-note">
+                  <label>
+                    Reason (optional, shown to admins)
+                    <input className="input" maxLength={200} value={notes[sw.key] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [sw.key]: e.target.value }))} />
+                  </label>
+                  <button className="btn" type="button" disabled={!!busy} onClick={() => void flip(sw.key, false)} aria-label={`Switch off: ${sw.name}`}>Switch off</button>
+                </div>
+              ) : (
+                <button className="btn primary" type="button" disabled={!!busy} onClick={() => void flip(sw.key, true)} aria-label={`Switch on: ${sw.name}`}>Switch on</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {note && <p className={note.err ? 'acct-msg err' : 'acct-msg'} role={note.err ? 'alert' : 'status'}>{note.text}</p>}
+    </section>
+  );
+}
+
+/* ---------- Feedback ---------- */
+
+const KIND_NAME = { bug: 'Bug', idea: 'Idea', other: 'Other' } as const;
+const KIND_TONE = { bug: 'tone-red', idea: 'tone-blue', other: 'tone-grey' } as const;
+
+function FeedbackCard({ isSuper }: { isSuper: boolean }) {
+  const [all, setAll] = useState(false);
+  const [items, setItems] = useState<FeedbackItem[] | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(0);
+  const [confirm, setConfirm] = useState(0);
+
+  const load = useCallback(
+    (includeDone: boolean) => loadFeedback(includeDone).then((list) => { setError(''); setItems(list); }, (e: Error) => setError(e.message)),
+    [],
+  );
+  useEffect(() => {
+    void load(all);
+  }, [load, all]);
+
+  const act = async (id: number, action: () => Promise<void>) => {
+    setBusy(id);
+    try {
+      await action();
+      setConfirm(0);
+      await load(all);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(0);
+    }
+  };
+
+  const waiting = items?.filter((f) => f.status === 'new').length ?? 0;
+  return (
+    <section className="card" aria-labelledby="feedback-h">
+      <h2 id="feedback-h" className="h2 sm" style={{ marginBottom: 8 }}>Feedback</h2>
+      <p className="muted admin-sub">
+        Messages sent from How to use, Send feedback. Contact addresses and account emails are personal data: use them only to reply about Pit Wall.
+      </p>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, minHeight: 44 }}>
+        <input type="checkbox" checked={all} onChange={(e) => { setItems(null); setAll(e.target.checked); }} style={{ width: 22, height: 22 }} /> Show handled messages too
+      </label>
+      {error && <p className="acct-msg err" role="alert">Could not load feedback: {error}</p>}
+      {!items && !error && <p className="muted" role="status">Loading feedback…</p>}
+      {items && (
+        <p style={{ margin: '0 0 10px' }} role="status">
+          {waiting ? `${waiting} message${waiting === 1 ? '' : 's'} waiting` : 'Nothing waiting.'}
+        </p>
+      )}
+      {items && items.length > 0 && (
+        <ul className="fb-list">
+          {items.map((f) => (
+            <li key={f.id} className={`fb-item${f.status === 'done' ? ' done' : ''}`}>
+              <div className="fb-meta">
+                <span className={`pill ${KIND_TONE[f.kind]}`}>{KIND_NAME[f.kind]}</span>
+                <span>{when(f.created_at)}</span>
+                {f.page && <span>on {f.page}</span>}
+                {f.app_version && <span>app {f.app_version}</span>}
+                {f.status === 'done' && <span className="pill tone-green">Handled</span>}
+              </div>
+              <p className="fb-msg">{f.message}</p>
+              <div className="fb-meta">
+                {f.contact ? <span>Reply to: <a href={`mailto:${f.contact}`}>{f.contact}</a></span> : <span>No reply address</span>}
+                {f.account_email && <span>Signed in as {f.account_email}</span>}
+              </div>
+              <div className="fb-actions">
+                {f.status === 'new' ? (
+                  <button className="btn sm" type="button" disabled={!!busy} onClick={() => void act(f.id, () => markFeedback(f.id, true))}>Mark handled</button>
+                ) : (
+                  <button className="btn sm" type="button" disabled={!!busy} onClick={() => void act(f.id, () => markFeedback(f.id, false))}>Reopen</button>
+                )}
+                {isSuper && confirm !== f.id && (
+                  <button className="btn sm" type="button" disabled={!!busy} onClick={() => setConfirm(f.id)}>Delete</button>
+                )}
+                {isSuper && confirm === f.id && (
+                  <span className="admin-confirm" role="group" aria-label="Delete this message">
+                    <span>Delete this message for good?</span>
+                    <button className="btn sm danger" type="button" disabled={!!busy} onClick={() => void act(f.id, () => deleteFeedbackItem(f.id))}>Delete</button>
+                    <button className="btn sm" type="button" onClick={() => setConfirm(0)}>Cancel</button>
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/* ---------- Activity log ---------- */
+
+function ActivityCard() {
+  const [rows, setRows] = useState<ActivityEntry[] | null>(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => loadActivity(100).then((r) => { setError(''); setRows(r); }, (e: Error) => setError(e.message)), []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <section className="card" aria-labelledby="log-h">
+      <h2 id="log-h" className="h2 sm" style={{ marginBottom: 8 }}>Activity log</h2>
+      <p className="muted admin-sub">The last 100 admin actions, newest first. Entries cannot be changed or deleted from the app and are kept for a year.</p>
+      {error && <p className="acct-msg err" role="alert">Could not load the log: {error}</p>}
+      {!rows && !error && <p className="muted" role="status">Loading…</p>}
+      {rows && rows.length === 0 && <p style={{ margin: 0 }}>No admin actions yet.</p>}
+      {rows && rows.length > 0 && (
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Activity log">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">Who</th>
+                <th scope="col">What</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={`${r.at}-${i}`}>
+                  <td>{when(r.at)}</td>
+                  <td className="admin-email">{r.actor_email ?? 'A removed account'}</td>
+                  <td className="log-detail">
+                    {r.action[0].toUpperCase() + r.action.slice(1)}
+                    {r.target_email ? `: ${r.target_email}` : ''}
+                    {r.detail ? <span className="faint"> ({r.detail})</span> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div style={{ marginTop: 12 }}>
+        <button className="btn" type="button" onClick={() => { setRows(null); void load(); }} disabled={!rows && !error}>Refresh</button>
+      </div>
     </section>
   );
 }

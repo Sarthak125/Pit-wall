@@ -7,6 +7,7 @@
 import { fetchJson, RateLimiter, sleep, type FetchOptions } from './http';
 import { mirrorKey } from '../lib/mirrorKey';
 import { tidyTeamNames } from '../lib/teams';
+import { featureOn } from './switches';
 
 const ROOT = `${import.meta.env.BASE_URL}data/jolpica`;
 const limiter = new RateLimiter(20, 600);
@@ -43,6 +44,8 @@ export async function jolpicaGet<T>(base: string, pathAndQuery: string, opts: Fe
 
 async function fromCopyOrLive<T>(base: string, pathAndQuery: string, opts: FetchOptions): Promise<T> {
   const live = () => fetchJson<T>(`${base}/${pathAndQuery}`, opts);
+  // Admins can switch the copy off for everyone (Admin page), for example if it ever holds bad data.
+  if (!featureOn('jolpica_copy')) return live();
   const found = await getManifest();
   const key = mirrorKey(pathAndQuery);
   if (!found || !found.keys.has(key)) return live();
