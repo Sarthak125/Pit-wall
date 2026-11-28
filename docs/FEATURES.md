@@ -281,7 +281,7 @@ The **?** button in the header (next to Settings) opens a guide to the app, also
 
 ### Settings
 
-- **Account (optional):** sign in so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. The super admin and admins also get a link to the Admin page. Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
+- **Account (optional):** sign in by email link or with Google so favourites, alerts, the track map setting, spoiler-free mode, theme and session reminders follow you between devices; sign out, Sync now, and Delete account. The super admin and admins also get a link to the Admin page. Shown only when the site has a Supabase project connected (see [Sign-in (optional)](SIGN-IN.md#sign-in-optional)).
 - Favourite driver and favourite team.
 - Alerts on or off, and device notifications.
 - Live track map on the Favourites driver page on or off (Live Timing always has its own map).

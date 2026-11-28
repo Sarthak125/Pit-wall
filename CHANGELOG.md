@@ -23,7 +23,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Settings and How to use no longer say favourites and settings stay on one device only: while signed out they point to sign-in, and How to use explains what an account keeps in step.
 - Releases are cut only when the owner asks, instead of one per deploy: changes go live straight away and collect here until then. Settings, About shows a build code next to the version, so you can see exactly what is live.
 - README: badges for the latest release and the deploy status.
-- README: the Live Timing summary mentions the knockout times, and the sign-in line says what it keeps in step.
+- README: the Live Timing summary mentions the knockout times, and the sign-in line says what it keeps in step and that Google works too.
 
 ## [1.0.1] - 2026-11-29
 
