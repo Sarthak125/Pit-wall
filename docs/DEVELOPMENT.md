@@ -78,6 +78,10 @@ How a change goes out:
 
 Settings, About shows the version the app was built from (`__APP_VERSION__`, set from `package.json` in `vite.config.ts`), with a link to the changelog.
 
+## Claude Code settings
+
+`.claude/settings.json` lets Claude Code delete branches on GitHub (`git push origin --delete <branch>`) without asking each time. Pit Wall's rule for that: once a change has been deployed, the branch it came from is deleted; a branch that has not been merged into `main` is only deleted when the owner asks.
+
 ## Project layout
 
 ```
