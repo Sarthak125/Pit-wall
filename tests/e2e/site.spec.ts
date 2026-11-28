@@ -1060,7 +1060,7 @@ test('Settings shows the version the app was built from, with a link to the chan
   const errors = await setUp(page);
   await page.goto('#/settings');
   const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
-  await expect(page.locator('main')).toContainText(`Version ${version}`);
+  await expect(page.locator('main')).toContainText(new RegExp(`Version ${version.replace(/\./g, '\\.')} \\(build [0-9a-z]+\\)`));
   await expect(page.getByRole('link', { name: "What's new" })).toHaveAttribute('href', /CHANGELOG\.md$/);
   expect(errors).toEqual([]);
 });

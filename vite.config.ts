@@ -2,16 +2,26 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 // The app's version (package.json), shown in Settings, About.
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+// The commit it was built from (short), so a deploy between releases can still be told apart.
+function buildCode(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  try {
+    return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return 'local';
+  }
+}
 
 // BASE_PATH lets the app live under a sub-path, e.g. "/pitwall/" on GitHub Pages.
 const base = process.env.BASE_PATH ?? '/';
 
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(version) },
+  define: { __APP_VERSION__: JSON.stringify(version), __APP_BUILD__: JSON.stringify(buildCode()) },
   server: { host: true, port: 3030 },
   preview: { host: true, port: 3030 },
   plugins: [

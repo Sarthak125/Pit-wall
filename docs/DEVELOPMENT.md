@@ -70,15 +70,13 @@ Pit Wall uses version numbers ([Semantic Versioning](https://semver.org/spec/v2.
 - **Minor** (1.1.0): new features or visible improvements.
 - **Patch** (1.0.1): fixes and wording in the app, and behind-the-scenes changes.
 
-Changes to the README or `docs/` alone are not released on their own: they wait under **Unreleased** for the next release, so the release list only shows versions of the app.
+Deploying and releasing are separate:
 
-How a change goes out:
+1. **Deploy** (every change, as often as needed): the change is described under **[Unreleased]** in `CHANGELOG.md` (Added, Changed, Fixed or Removed) and goes live. No version number or release.
+2. **Release** (only when the owner asks, for example "release it"): **[Unreleased]** becomes a numbered, dated section (for example `## [1.1.0] - 2026-12-01`), with the number chosen from the biggest change it contains; `version` in `package.json` is set to match and the compare links at the bottom of the changelog are updated. That is deployed like any other change.
+3. After a deploy passes, the **Release** workflow (`.github/workflows/release.yml`, running `scripts/release.mjs`) publishes every numbered changelog version that has no tag yet: a tag (`v1.1.0`) and a GitHub release with that section as its notes, on the [releases page](https://github.com/Sarthak125/Pit-wall/releases). Each tag points at the last commit on `main` that had that version in `package.json`. Deploys without a new version publish nothing. The same workflow deletes branches that are fully merged into `main` (never `main` itself or an unmerged branch), and can be started by hand from the Actions tab.
 
-1. On its branch, the change is described under **[Unreleased]** in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
-2. When it is deployed, **[Unreleased]** becomes a new numbered section with the date (for example `## [1.1.0] - 2026-12-01`), and `version` in `package.json` is set to match. The compare links at the bottom of the changelog are updated.
-3. After the deploy passes, the **Release** workflow (`.github/workflows/release.yml`, running `scripts/release.mjs`) tags the version (`v1.1.0`) and publishes it as a GitHub release with the changelog section as its notes, on the [releases page](https://github.com/Sarthak125/Pit-wall/releases). Each tag points at the last commit on `main` that had that version in `package.json`. The same workflow deletes branches that are fully merged into `main` (never `main` itself or an unmerged branch). It can also be started by hand from the Actions tab.
-
-Settings, About shows the version the app was built from (`__APP_VERSION__`, set from `package.json` in `vite.config.ts`), with a link to the changelog.
+Settings, About shows the version the app was built from (`__APP_VERSION__`, from `package.json`) and the build code (`__APP_BUILD__`, the commit it was built from), both set in `vite.config.ts`, with a link to the changelog.
 
 ## Claude Code settings
 

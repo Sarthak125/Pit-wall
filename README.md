@@ -21,7 +21,7 @@ Unofficial fan project. Not affiliated with Formula 1, the FIA or any team.
 - **Optional sign-in** to keep settings the same on every device, with super admin, admin and user roles.
 - Works offline once opened, in dark and light themes, and is checked for accessibility (WCAG 2.1 AA) on every deploy.
 
-The full list, page by page, is in [docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in the [changelog](CHANGELOG.md). Settings, About shows the version you are running.
+The full list, page by page, is in [docs/FEATURES.md](docs/FEATURES.md). What changed in each version is in the [changelog](CHANGELOG.md). Settings, About shows the version and build you are running. Releases are published when a set of changes is ready, not on every deploy.
 
 ## Use it
 

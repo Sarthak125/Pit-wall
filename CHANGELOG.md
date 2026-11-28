@@ -6,15 +6,16 @@ All notable changes to Pit Wall, newest first. The format follows [Keep a Change
 - **Minor** (1.1.0): new features or visible improvements.
 - **Patch** (1.0.1): fixes and wording in the app, and behind-the-scenes changes.
 
-Changes to the repository's documentation alone (the README and `docs/`) are not released on their own: they wait under **Unreleased** for the next release.
+The number for a release is chosen from the biggest change it contains.
 
-Each release is deployed to the live site, tagged in git (for example `v1.1.0`) and listed on the [GitHub releases page](https://github.com/Sarthak125/Pit-wall/releases). How each feature works today is in [docs/FEATURES.md](docs/FEATURES.md).
+Changes go live as soon as they are deployed and are listed under **Unreleased** until the next release. A release is cut when the owner decides, grouping everything since the last one: it gets a version number here, a git tag (for example `v1.1.0`) and an entry on the [GitHub releases page](https://github.com/Sarthak125/Pit-wall/releases). Between releases, Settings, About shows the version with a build code (for example "1.0.1 (build 1453c82)"), which is the commit that is live. How each feature works today is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## [Unreleased]
 
 ### Changed
 
-- README: badges for the latest release and the deploy status, and documentation-only changes now wait for the next release instead of getting their own version.
+- Releases are cut only when the owner asks, instead of one per deploy: changes go live straight away and collect here until then. Settings, About shows a build code next to the version, so you can see exactly what is live.
+- README: badges for the latest release and the deploy status.
 
 ## [1.0.1] - 2026-11-29
 

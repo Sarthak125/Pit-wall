@@ -79,7 +79,7 @@ export function Settings() {
           message wording, so an unusual message may land in "Other". This is an unofficial fan project and is not affiliated with Formula 1 or the FIA.
         </p>
         <p className="muted" style={{ margin: '10px 0 0' }}>
-          Version <span className="mono">{__APP_VERSION__}</span> ·{' '}
+          Version <span className="mono">{__APP_VERSION__}</span> <span className="faint">(build <span className="mono">{__APP_BUILD__}</span>)</span> ·{' '}
           <a className="link" href="https://github.com/Sarthak125/Pit-wall/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">What's new</a>
         </p>
       </section>
