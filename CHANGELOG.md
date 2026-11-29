@@ -12,6 +12,15 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ## [Unreleased]
 
+### Fixed
+
+- Pages no longer jump while they load. The Dashboard waits for the champions banner before drawing its cards, the driver cards wait for qualifying data (so Team of the weekend no longer appears above them later), and Live Timing waits for the session bar's parts. Measured layout shift (CLS, where under 0.1 is good) fell from 0.31 to 0.01 on the Dashboard, 0.37 to under 0.01 on Drivers and 0.71 to about 0.08 on Live Timing on a phone.
+- Live Timing: drivers out of the session are shown in muted text instead of faded out, which made their small text too faint to read easily (below the WCAG contrast minimum).
+
+### Changed
+
+- The Dashboard loads the driver card code only when the Team of the weekend strip needs it, so the first download is slightly smaller.
+
 ## [1.1.0] - 2026-11-29
 
 ### Added

@@ -9,7 +9,7 @@ import { useSpoilers } from '../hooks/useSpoilers';
 import type React from 'react';
 import { useLiveFeedSession } from '../hooks/useLiveFeed';
 import { feedMessages, feedWeather } from '../lib/f1adapter';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { LiveNowBanner, NextRaceCircuit } from '../components/DashboardExtras';
 import { WeekendWeather } from '../components/WeekendWeather';
 import { useQuery } from '@tanstack/react-query';
@@ -39,7 +39,6 @@ import { trackStatus } from '../lib/raceControl';
 import { driverHref, href, raceHref, teamHref } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
-import { TeamOfWeekendStrip } from '../components/DriverCard';
 import { FinaleCard } from '../components/FinaleCard';
 
 /** Approximate session lengths, used only to show Done / Live / Next labels. */
@@ -60,6 +59,9 @@ function weekendSessions(r: Race): WeekendSession[] {
   if (race) list.push({ label: 'Race', start: race });
   return list.sort((a, b) => a.start.getTime() - b.start.getTime());
 }
+
+// The card code is large and this strip sits below the fold, so it loads separately.
+const TeamOfWeekendStrip = lazy(() => import('../components/DriverCard').then((m) => ({ default: m.TeamOfWeekendStrip })));
 
 export function Dashboard() {
   const { season } = useSettings();
@@ -166,6 +168,28 @@ export function Dashboard() {
     </section>
   );
 
+  // Until the champions banner's data is in, show one placeholder for the whole page: the banner sits at the top, so
+  // drawing the cards first and the banner after would push everything down as the page loads.
+  const settling = !spoilers.standingsHidden && (champSchedule.isLoading || results.isLoading || schedule.isLoading);
+  if (settling) {
+    return (
+      <>
+        <LiveNowBanner />
+        {/* Its own wrapper, so the real cards are new elements rather than these ones moved (which counts as a shift). */}
+        <div className="col" aria-busy="true">
+          <div className="row">
+            <section className="card w2l" aria-label="Loading the next race"><Loading rows={6} /></section>
+            <section className="card w1" aria-label="Loading track conditions"><Loading rows={4} /></section>
+          </div>
+          <div className="row" aria-hidden="true">
+            <section className="card w3"><Loading rows={10} /></section>
+            <section className="card w3"><Loading rows={10} /></section>
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <LiveNowBanner />
@@ -206,7 +230,7 @@ export function Dashboard() {
       )}
       {!spoilers.standingsHidden && <FavouriteStrip standings={drivers.data?.standings ?? []} races={results.data?.races ?? []} season={season} />}
       {/* The latest team of the weekend (rating rises), hidden in spoiler-free mode like the standings. */}
-      {!spoilers.standingsHidden && <TeamOfWeekendStrip season={season} />}
+      {!spoilers.standingsHidden && <Suspense fallback={null}><TeamOfWeekendStrip season={season} /></Suspense>}
       <TeamStrip teams={teams.data?.standings ?? []} drivers={drivers.data?.standings ?? []} races={results.data?.races ?? []} />
 
       <div className="row">

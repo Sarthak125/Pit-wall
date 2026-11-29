@@ -14,5 +14,5 @@ export function useDriverCards(season: string): { snapshots: CardSnapshot[]; isL
     const official = new Map((standings.data?.standings ?? []).map((s) => [s.Driver.driverId, { pos: Number(s.position ?? s.positionText), points: Number(s.points) }]));
     return driverCardSnapshots(results.data.races, results.data.sprints, quali.data ?? [], official.size ? official : undefined);
   }, [results.data, quali.data, standings.data]);
-  return { snapshots, isLoading: results.isLoading || standings.isLoading, error: results.error ?? standings.error };
+  return { snapshots, isLoading: results.isLoading || standings.isLoading || quali.isLoading, error: results.error ?? standings.error };
 }

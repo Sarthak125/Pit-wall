@@ -174,6 +174,9 @@ export function LiveTiming() {
   const total = t.totalLaps ?? planned.data?.laps;
   const wx = t.weather;
   const compass = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+  // Hold the page until the session bar's parts are in (timing, pit loss, knockout history): drawn one by one, each
+  // made the bar taller and pushed the timing tower down while the page loaded.
+  if (t.loading || layout.isLoading || qHistory.isLoading) return <Loading rows={10} />;
 
   return (
     <>

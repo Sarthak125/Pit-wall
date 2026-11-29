@@ -521,8 +521,9 @@ a.round:hover, a.round:focus-visible { border-color: var(--hover-line); opacity:
 .pit-pill.pitout { background: var(--pit-blue); color: #0b0d10; }
 .pit-pill.stop { background: transparent; color: var(--down); border: 1px solid var(--down); }
 .pit-pill.ret { background: var(--line-strong); color: var(--text-2); }
-tr.out td { opacity: 0.5; }
-tr.out td:first-child, tr.out td:nth-child(2) { opacity: 0.8; }
+/* Out of the session: muted text (not opacity, which took small text below the contrast minimum) and dimmed graphics. */
+tr.out td { color: var(--muted); }
+tr.out td :is(.team-bar, svg, img, .tyre) { opacity: 0.5; }
 tr.in-pit td { background: rgba(225, 6, 0, 0.08); }
 .tyre-hist { display: flex; align-items: center; gap: 10px; }
 .tyre-hist .stint { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
