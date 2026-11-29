@@ -498,7 +498,7 @@ function TeamOfWeekendRow({ snapshots, round, photos, trend, ratingTrend, prev }
         <h2 className="h2 sm" id="totw-h">Team of the weekend</h2>
         <span className="muted">{shortRace(t.race)}: the {t.picks.length === 1 ? 'driver' : `${t.picks.length} drivers`} whose overall rating rose most. The biggest riser is driver of the weekend.</span>
       </div>
-      <div className="dc-totw-row">
+      <div className="dc-totw-row" style={{ '--totw-n': t.picks.length } as CSSProperties}>
         {t.picks.map((p, i) => (
           <div className="dc-item" key={p.card.driverId}>
             <div className="dc-totw-why">

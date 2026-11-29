@@ -1368,7 +1368,11 @@ html { zoom: 1.1; }
 .dc-totw-head h2 { margin: 0; }
 .dc-totw-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 290px); gap: 22px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; align-items: start; }
 /* Wide screens: all five side by side, no sideways scrolling. */
-@media (min-width: 1200px) { .dc-totw-row { grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: visible; } }
+@media (min-width: 1200px) {
+  /* As many columns as drivers that weekend (up to five), spread across the full width. */
+  .dc-totw-row { grid-auto-flow: row; grid-template-columns: repeat(var(--totw-n, 5), minmax(0, 1fr)); overflow-x: visible; justify-items: center; }
+  .dc-totw-row .dc, .dc-totw-row .dc-totw-why, .dc-totw-row .dc-actions { max-width: 330px; }
+}
 .dc-totw-row .dc-item { scroll-snap-align: start; }
 .dc-totw-row .dc { max-width: 290px; }
 .dc-totw-why { width: 100%; max-width: 290px; margin-bottom: 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
