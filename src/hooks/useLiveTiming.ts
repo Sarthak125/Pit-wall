@@ -24,6 +24,7 @@ import { useF1Feed } from '../api/f1live';
 import { feedDrivers, feedLaps, feedMessages, feedPits, feedPositionTraces, feedProgress, feedQuali, feedRadio, feedRows, feedWeather } from '../lib/f1adapter';
 import { getSettings } from '../lib/settings';
 import { useQuery } from '@tanstack/react-query';
+import { tempsFromFeed, tempsFromWeather } from '../lib/sessionExtras';
 
 /**
  * Poll intervals while a session is live. With the track map and team radio on the same page this comes to about
@@ -340,6 +341,8 @@ export function useLiveTiming(session: Session | undefined, live: boolean, carDr
       messages: feedMessages(feed).map(classify).reverse(),
       stints: feedRowsList.flatMap((r) => r.stints),
       weather: feedWeather(feed),
+      temps: tempsFromFeed(feed.state.WeatherDataSeries),
+      feedStats: feed.state.TimingStats as unknown,
       car: null,
       currentLap: progress.lap ?? feedRowsList.reduce((m, r) => Math.max(m, r.lapsDone), 0),
       fastest: best,
@@ -370,6 +373,8 @@ export function useLiveTiming(session: Session | undefined, live: boolean, carDr
     messages,
     stints: stints.data ?? [],
     weather: latestWeather,
+    temps: tempsFromWeather(weather.data ?? []),
+    feedStats: undefined as unknown,
     car: (carDriver != null ? cars.data?.byDriver.get(carDriver) : undefined) ?? null,
     currentLap,
     fastest,

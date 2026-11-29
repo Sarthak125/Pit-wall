@@ -12,6 +12,7 @@ Everything Pit Wall does, page by page. For a short overview see the [README](..
 - Weekend forecast for the next race (once it is within about 16 days), and the last race podium and fastest lap beside it. Right after a race, before Jolpica has published it, the podium comes from F1 timing data and is labelled **Updated after <race>** (see [Data sources](DATA.md#data-sources)).
 - Track conditions from the latest session: air and track temperature, humidity, wind (km/h and direction), pressure, rain, and track status (green, yellow, safety car, red, chequered) while a session is live, with a compact **rain watch** underneath (see [Live Timing](#live-timing)).
 - Drivers' and Constructors' Championship tables, labelled **Updated after <race> · F1 timing** while they include a race Jolpica has not published yet.
+- **Season finale** on the final weekend, while a title is still open: who can still be champion (points and gap), what the leader needs to be sure of it, the rival's combinations (for example "P1 with the leader P4 or lower"), and whether the Constructors' title is still open. With a sprint, positions mean the same place in both. A tie on points goes to whoever has more wins, which the sentences do not work out. Hidden in spoiler-free mode and on every other weekend.
 - **Champions banner** at the top once a title is decided: the World Champion with team, points and the race where the title was clinched (plus the lead and points still left while races remain), and the Constructors' Champions on a line below. Hidden in spoiler-free mode while the standings are.
 - **Title fight chart:** cumulative points after each round for the top four, plus your favourite driver (drawn thicker). Team-mates share their team colour with the second car dashed, each line ends in a label with its points, and hovering or tapping a round shows the race, everyone's points and the gap to the leader. It is drawn at the card's real width, so text stays a normal size on any screen.
 - Season calendar strip.
@@ -28,6 +29,7 @@ Pick any session of the current race weekend; live sessions update automatically
 - Elapsed time in races, time left in practice and qualifying, or a countdown before the session starts (shown as **UPCOMING**).
 - Pit stop time loss at the circuit, normally and under safety car and virtual safety car (MultiViewer's estimate).
 - Track and air temperature, humidity, wind speed and direction, rain, and track status.
+- **Temperature through the session:** track and air temperature as two lines, each labelled with its latest reading, and how much each moved since the start. Hover or tap for the readings at that moment. From OpenF1's weather (one reading a minute) or, during live sessions, Formula 1's feed. A single reading far from both neighbours (a sensor glitch) is left out.
 - In qualifying, **PART** (Q1, Q2 or Q3, with how many cars go through) and **CUT-OFF** (the time of the last car currently through) replace the lap count.
 - While timing comes from F1's feed: a **feed status** pill and, with a TV delay set, a **Delayed 30 s** pill (see [During live sessions](#during-live-sessions)).
 - **Any earlier weekend:** a **Weekend** picker next to the Session picker lists every weekend of the chosen season that has started (2023 onward, newest first, pre-season testing left out). Pick one and the Session picker switches to that weekend's sessions, opened on its last one (usually the race), with the same timing tower, tyres, sectors, track map replay, FIA messages, team radio and charts as for the latest weekend. While a session is live, Live Timing still opens on it.
@@ -65,6 +67,10 @@ OpenF1 shares data only with paying supporters from 30 minutes before a session 
 - The timing tower gets **Q1**, **Q2** and **Q3** columns with each driver's best time in each part, and the gap is to the fastest time in the current part (or, once finished, the last part the driver ran).
 - While live, the cars in the drop zone are shaded with a line at the cut, so you can see who is out if nothing changes. Knocked-out drivers are dimmed with an **OUT Q1** or **OUT Q2** tag.
 - Once finished, lines mark where Q1 and Q2 cut, using the number of cars in each part (22, 16 and 10 in 2026). Live from F1's feed; after the session from OpenF1's classification.
+
+**Best sectors** (every session once times are in)
+
+- Each driver's best time in sector 1, 2 and 3, ranked across the field with the quickest in purple and the gap to it, and each driver's **ideal lap** (their three best sectors added up, usually set on different laps). The header gives the field's ideal lap from the three quickest sectors and who set them. The top five by default, **Show all** for everyone; your favourite is highlighted. During live sessions Formula 1's feed sends each driver's best sectors directly, so laps from before the page was open count too. Hidden in spoiler-free mode.
 
 **Championship if it ended now** (live races and sprints)
 

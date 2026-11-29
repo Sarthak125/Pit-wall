@@ -89,7 +89,7 @@ src/api/         OpenF1, Jolpica, MultiViewer (circuits) and Open-Meteo (weather
                  feed client (f1live), rate limiter, cache, site notice and feature switches (notice, switches)
 src/hooks/       Polling, live timing, season data and favourites hooks
 src/lib/         Race story (raceStory), lap time comparison (lapCompare), telemetry and race pace (telemetry, racePace), copy file names (mirrorKey), theme, title decisions (titles), season review figures (seasonReview), FIA message classifier and plain-English wording, driver stats, alerts, formatting, team colours,
-                 calendar files (ics), long runs,
+                 calendar files (ics), long runs, temperature trend and best sectors (sessionExtras), season finale (finale),
                  settings, account sign-in and sync (account, syncDoc, cloudConfig, supabaseClient), phone notifications (push), team cards (teamCards), card images (shareCard), routing, track geometry, sector lines, lap-by-lap positions, app updates, OpenF1 live
                  windows (openf1Window), F1 feed to app data adapter (f1adapter)
 src/pages/       Dashboard, Live Timing, Favourites (My Driver, My Team), Standings, Calendar, Race results, Drivers, Settings, How to use (Help), Season review, Admin

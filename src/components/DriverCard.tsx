@@ -157,7 +157,7 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
     <div className="dc" onPointerMove={onMove} onPointerLeave={onLeave}>
       <div className="dc-tilt">
         <div ref={flipRef} className={`dc-flip${flipped ? ' dc-is-flipped' : ''}`} onClick={turn} data-testid="driver-card">
-          <div className={`dc-face dc-front ${rarity}`} style={{ '--tc': colour } as CSSProperties} aria-hidden={flipped}>
+          <div className={`dc-face dc-front ${rarity}`} style={{ '--tc': colour } as CSSProperties} aria-hidden={flipped} inert={flipped}>
             <div className="dc-poly dc-a" /><div className="dc-poly dc-b" /><div className="dc-poly dc-c" />
             <div className={`dc-ghost${card.number.length > 2 ? ' dc-wide' : ''}`}>{card.number}</div>
             <div className="dc-photo">{photo ? <img src={photo.url} alt="" loading="lazy" decoding="async" /> : <Silhouette />}</div>
@@ -204,7 +204,7 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
             <div className="dc-grain" /><div className="dc-foil" /><div className="dc-foil dc-edge" /><div className="dc-glare" /><div className="dc-sweep" /><div className="dc-ring" />
           </div>
 
-          <div className="dc-face dc-back" style={{ '--tc': colour } as CSSProperties} aria-hidden={!flipped}>
+          <div className="dc-face dc-back" style={{ '--tc': colour } as CSSProperties} aria-hidden={!flipped} inert={!flipped}>
             <div className="dc-grain" />
             <div className="dc-bk">
               <h3>{card.family}</h3>

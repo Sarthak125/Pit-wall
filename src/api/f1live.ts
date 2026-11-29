@@ -19,7 +19,7 @@ const RS = '\x1e';
 export const F1_TOPICS = [
   'Heartbeat', 'ExtrapolatedClock', 'TimingStats', 'TimingAppData', 'WeatherData', 'TrackStatus', 'DriverList',
   'RaceControlMessages', 'SessionInfo', 'SessionData', 'LapCount', 'TimingData', 'TeamRadio', 'LapSeries',
-  'PitLaneTimeCollection',
+  'PitLaneTimeCollection', 'WeatherDataSeries',
 ];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

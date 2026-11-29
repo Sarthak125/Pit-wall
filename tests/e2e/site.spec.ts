@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -64,6 +65,19 @@ test('Live Timing: the finished race has gaps, charts, pit stops and strategy', 
   await expect(page.locator('section[aria-labelledby="positions"] svg.pos-chart path')).toHaveCount(10, { timeout: 20_000 });
   await expect(page.locator('section[aria-labelledby="pitstops"] tbody tr').first()).toBeVisible();
   await expect(page.locator('.strategy-row:not(.axis)')).toHaveCount(22);
+  // Track and air temperature through the race, labelled with the latest readings.
+  const temps = page.locator('.temp-trend');
+  await expect(temps.getByRole('img')).toHaveAttribute('aria-label', /Track \d+\.\d°C .* air \d+\.\d°C/);
+  await expect(temps).toContainText(/Track [+-]?\d+\.\d°, air [+-]?\d+\.\d° since the start/);
+  // Best sectors: each column quickest first, and Show all lists the whole field.
+  const sectors = page.locator('section[aria-labelledby="bestsectors"]');
+  await expect(sectors).toContainText(/Ideal lap from the field's best sectors: \d:\d{2}\.\d{3}/);
+  const s1 = sectors.locator('.bs-col').first().locator('li');
+  await expect(s1).toHaveCount(5);
+  const times = (await s1.locator('.bs-time').allTextContents()).map(Number);
+  expect([...times].sort((a, b) => a - b)).toEqual(times);
+  await sectors.getByRole('button', { name: /Show all \d+/ }).click();
+  expect(await s1.count()).toBeGreaterThan(15);
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -557,11 +571,59 @@ test('a driver whose title is still open gets a what-if for the rest of the seas
   expect(errors).toEqual([]);
 });
 
+test('the Dashboard shows the season finale card when one round is left and the title is open', async ({ page }) => {
+  const errors = await setUp(page);
+  // One round left: the recorded calendar without its last race. The leader is 10 points clear of second.
+  const races = JSON.parse(JSON.stringify(MIRROR.files['current/races/limit-100.json']));
+  const list = races.MRData.RaceTable.Races as { round: string }[];
+  list.pop();
+  const standings = JSON.parse(JSON.stringify(MIRROR.files['current/driverstandings/limit-100.json']));
+  const table = standings.MRData.StandingsTable.StandingsLists[0].DriverStandings as { points: string }[];
+  table[0].points = String(Number(table[1].points) + 10);
+  await page.route(/\/data\/jolpica\//, (r) => {
+    const key = decodeURIComponent(new URL(r.request().url()).pathname.split('/data/jolpica/')[1]);
+    const body = key === 'manifest.json' ? MIRROR.manifest : key === 'current/races/limit-100.json' ? races : key === 'current/driverstandings/limit-100.json' ? standings : MIRROR.files[key];
+    return body === undefined ? r.fulfill({ status: 404, body: 'Not found' }) : r.fulfill({ json: body });
+  });
+  await page.goto('#/');
+  const card = page.locator('section[aria-labelledby="finale-h"]');
+  await expect(card).toContainText('Season finale', { timeout: 30_000 });
+  await expect(card.getByRole('list', { name: 'Who can still be champion' }).getByRole('listitem').first()).toContainText('Leader');
+  await expect(card).toContainText(/is champion with P\d+ or better/);
+  await expect(card).toContainText(/needs P1 with/);
+  expect(errors).toEqual([]);
+});
+
+test('the Dashboard has no season finale card with two rounds left', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.goto('#/');
+  await expect(page.locator('#wdc')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('section[aria-labelledby="finale-h"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('a driver whose title is decided has no what-if', async ({ page }) => {
   const errors = await setUp(page);
   await page.goto('#/driver/VER');
   await expect(page.locator('section[aria-labelledby="maths"]')).toContainText('Can no longer win the title', { timeout: 30_000 });
   await expect(page.getByRole('group', { name: 'Title scenario' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('in the light theme the cards keep light text, and the hidden side of a card cannot be reached', async ({ page }) => {
+  const errors = await setUp(page, AFTER_RACE, { theme: 'light' });
+  await page.goto('#/drivers');
+  await page.getByRole('tab', { name: 'Teams' }).click();
+  const card = page.getByTestId('team-card').first();
+  await expect(card).toBeVisible({ timeout: 40_000 });
+  await card.locator('.dc-front .dc-turn').click();
+  await expect(card).toHaveClass(/dc-is-flipped/);
+  // The card stays dark, so its text must not take the light page's dark text colour.
+  const colour = await card.locator('.dc-back').evaluate((e) => getComputedStyle(e).color);
+  expect(colour).toBe('rgb(232, 234, 237)');
+  await expect(card.locator('.dc-front')).toHaveAttribute('inert', '');
+  const res = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(res.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
   expect(errors).toEqual([]);
 });
 

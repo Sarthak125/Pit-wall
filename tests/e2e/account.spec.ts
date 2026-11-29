@@ -621,3 +621,32 @@ test('signed out on a phone, the top bar fits the screen (Sign in lives in Setti
   }
   expect(errors).toEqual([]);
 });
+
+for (const theme of ['dark', 'light']) {
+  test(`the Admin page, phone notifications card and feedback form (${theme}) have no WCAG A or AA problems axe can find`, async ({ page }) => {
+    const errors = await setUp(page, { signedIn: true, settings: { theme } });
+    await fakeSupabase(page, { updated_at: '2026-11-21T10:00:00Z', data: { v: 1, settings: { theme }, reminders: [] } }, 'super_admin', [{ ...member(0, 'super_admin'), email: 'fan@example.com' }, member(1, 'admin'), member(2)]);
+    await fakeCopies(page);
+    await fakePushManager(page);
+    const axe = async (where: string) => {
+      const res = await new AxeBuilder({ page }).include(where).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      return res.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+    };
+    await page.goto('#/admin');
+    await expect(page.locator('section[aria-labelledby="push-admin-h"]')).toContainText('Devices');
+    await expect(page.locator('section[aria-labelledby="health-h"]')).toContainText('Up to date');
+    expect(await axe('main')).toEqual([]);
+    if (process.env.PITWALL_SHOTS) await page.screenshot({ path: `${process.env.PITWALL_SHOTS}/admin-${theme}.png`, fullPage: true });
+    await page.goto('#/settings');
+    const push = page.locator('section[aria-labelledby="push-h"]');
+    await expect(push).toContainText('even when Pit Wall is closed');
+    expect(await axe('section[aria-labelledby="push-h"]')).toEqual([]);
+    if (process.env.PITWALL_SHOTS) await push.screenshot({ path: `${process.env.PITWALL_SHOTS}/push-${theme}.png` });
+    await page.goto('#/help');
+    const form = page.locator('form').filter({ hasText: /feedback/i }).first();
+    await expect(form).toBeVisible();
+    expect(await axe('main')).toEqual([]);
+    if (process.env.PITWALL_SHOTS) await form.screenshot({ path: `${process.env.PITWALL_SHOTS}/feedback-${theme}.png` });
+    expect(errors).toEqual([]);
+  });
+}

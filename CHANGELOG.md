@@ -12,6 +12,8 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+
 ### Added
 
 - **Team cards:** a **Teams** tab on the Drivers page with a card for every constructor, showing both drivers' photos: six stats rated against the other teams (points per round, qualifying, race finish, points finishes, reliability, driver pairing), an overall rating, the drivers and a back with the season chart.
@@ -27,6 +29,9 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - **Feedback:** a **Send feedback** form on How to use (bug, idea or other, optional email for a reply), no account needed. Admins read and handle the messages on the Admin page.
 - **Feature switches:** admins can turn the Formula 1 live feed, the Jolpica copy or the OpenF1 backup off for everyone if one misbehaves, with a reason, without a code change.
 - **Activity log:** the Admin page lists every admin action with who did it and when. Needs `supabase/migrations/0004_log_feedback_switches.sql` run once.
+- **Temperature through the session:** Live Timing shows the track and air temperature through a session as a chart, with the latest readings and how much each moved since the start. Hover or tap for the readings at a moment. Single broken sensor readings (for example one track reading of 0 °C) are left out.
+- **Best sectors:** Live Timing ranks every driver's best time in each of the three sectors (quickest in purple) and each driver's ideal lap, their three best sectors added up, plus the field's ideal lap. Top five by default, with Show all. Hidden in spoiler-free mode.
+- **Season finale:** on the final weekend, while a title is still open, the Dashboard says who can still be champion and what each contender needs (for example "Verstappen needs P1 with Antonelli P4 or lower"), and whether the Constructors' title is still open. Hidden in spoiler-free mode and on every other weekend.
 
 ### Changed
 
@@ -39,6 +44,9 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - On phones, signed out, the top bar no longer shows a Sign in button that pushed the page wider than the screen (sign in from Settings there).
 - Phone notifications show Pit Wall's mark as their small icon on Android, instead of a plain square.
+- Light theme: the back of driver and team cards showed the name, stats and drivers in dark text on the dark card. Cards now keep light text in both themes.
+- Screen readers and the keyboard no longer reach the buttons and links on the hidden side of a driver or team card.
+
 ## [1.0.1] - 2026-11-29
 
 ### Changed
@@ -151,6 +159,7 @@ The first numbered release: everything Pit Wall did up to 29 November 2026. Befo
   - Rate-limit waits are capped, so a page never stalls.
 - **Readability:** larger text on all screens.
 
-[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Sarthak125/Pit-wall/releases/tag/v1.0.0

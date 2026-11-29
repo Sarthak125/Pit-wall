@@ -45,7 +45,7 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {} }: { team
     <div className="dc dc-teamcard">
       <div className="dc-tilt">
         <div ref={flipRef} className={`dc-flip${flipped ? ' dc-is-flipped' : ''}`} onClick={turn} data-testid="team-card">
-          <div className={`dc-face dc-front ${rarity}`} style={{ '--tc': colour } as CSSProperties} aria-hidden={flipped}>
+          <div className={`dc-face dc-front ${rarity}`} style={{ '--tc': colour } as CSSProperties} aria-hidden={flipped} inert={flipped}>
             <div className="dc-poly dc-a" /><div className="dc-poly dc-b" /><div className="dc-poly dc-c" />
             <div className="dc-ghost">{team.pos}</div>
             <div className="dc-badge">
@@ -99,7 +99,7 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {} }: { team
             </div>
             <div className="dc-grain" /><div className="dc-foil" /><div className="dc-foil dc-edge" /><div className="dc-glare" /><div className="dc-sweep" /><div className="dc-ring" />
           </div>
-          <div className="dc-face dc-back" style={{ '--tc': colour } as CSSProperties} aria-hidden={!flipped}>
+          <div className="dc-face dc-back" style={{ '--tc': colour } as CSSProperties} aria-hidden={!flipped} inert={!flipped}>
             <div className="dc-grain" />
             <div className="dc-bk">
               <h3>{team.name}</h3>

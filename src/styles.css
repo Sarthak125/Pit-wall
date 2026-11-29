@@ -897,6 +897,8 @@ html { zoom: 1.1; }
 .dc-flip { position: relative; aspect-ratio: 5 / 7; transform-style: preserve-3d; transition: transform 0.7s cubic-bezier(.2,.8,.2,1); cursor: pointer; border-radius: 6cqw; container-type: inline-size; }
 .dc-flip.dc-is-flipped { transform: rotateY(180deg); }
 .dc-face { --tc: #888; --edge-a: color-mix(in srgb, var(--tc) 80%, #fff); --edge-b: color-mix(in srgb, var(--tc) 30%, #111); --foil: 0.07;
+  /* Cards stay dark in both themes, so their text keeps the dark theme's colours. */
+  color: #e8eaed; --text: #e8eaed; --muted: #a9b1bc;
   position: absolute; inset: 0; border-radius: 6cqw; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; isolation: isolate;
   background:
     radial-gradient(90% 50% at 72% 14%, color-mix(in srgb, var(--tc) 50%, #0B0E13), transparent 70%),
@@ -1408,3 +1410,40 @@ html { zoom: 1.1; }
 .dc-duo figcaption { position: absolute; z-index: 2; left: 0; right: 0; bottom: 40%; text-align: center; font: 700 4.6cqw/1.05 var(--display); letter-spacing: .03em; text-transform: uppercase; color: #fff; text-shadow: 0 .4cqw 1.8cqw rgba(0,0,0,.85); }
 .dc-duo figcaption small { display: block; font: 500 3.2cqw/1.25 var(--mono); color: rgba(255,255,255,.85); text-transform: none; }
 .dc-totw-row .dc-profile { white-space: nowrap; }
+
+/* Live Timing: temperature through the session */
+.temp-trend { grid-column: 1 / -1; width: 100%; margin-top: 12px; }
+.temp-trend-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 4px; }
+.temp-trend-head .l { font-size: 11px; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.temp-trend-head .muted { font-size: 12px; font-family: var(--mono); }
+.temp-trend svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.tt-grid { stroke: var(--line); stroke-width: 1; }
+.tt-axis { font: 500 11px var(--mono); fill: var(--muted); }
+.tt-track { fill: none; stroke: var(--temp-track, #D97706); stroke-width: 2.4; stroke-linejoin: round; }
+.tt-air { fill: none; stroke: var(--temp-air, #3B82F6); stroke-width: 2.4; stroke-linejoin: round; }
+.tt-track-dot { fill: var(--temp-track, #D97706); stroke: var(--card); stroke-width: 2; }
+.tt-air-dot { fill: var(--temp-air, #3B82F6); stroke: var(--card); stroke-width: 2; }
+.tt-label { font: 600 12px var(--body); fill: var(--text-2); }
+.tt-cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+[data-theme='light'] { --temp-track: #B45309; --temp-air: #1D4ED8; }
+@media (prefers-color-scheme: light) { :root[data-theme='auto'] { --temp-track: #B45309; --temp-air: #1D4ED8; } }
+
+/* Live Timing: best sectors */
+.bs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px 22px; }
+.bs-col h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.bs-col ol { list-style: none; margin: 0; padding: 0; }
+.bs-col li { display: grid; grid-template-columns: 22px 4px 44px 1fr auto; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; }
+.bs-col li.fav { background: var(--amber-bg-2); box-shadow: inset 0 0 0 1px var(--amber-line); }
+.bs-col .team-bar { width: 4px; height: 16px; border-radius: 2px; }
+.bs-time { text-align: right; }
+.bs-time.bs-best { color: var(--purple, #C084FC); font-weight: 700; }
+.bs-gap { font-size: 12px; min-width: 52px; text-align: right; }
+
+/* Season finale card (Dashboard, final weekend only) */
+.finale { border-left: 3px solid var(--accent); }
+.finale-body { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 16px; align-items: start; }
+.finale-who { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.finale-who li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.finale-who li .muted { grid-column: 1 / -1; font-size: 12px; }
+.finale-lines { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
+@media (max-width: 700px) { .finale-body { grid-template-columns: 1fr; } }

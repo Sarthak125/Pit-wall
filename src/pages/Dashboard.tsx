@@ -40,6 +40,7 @@ import { driverHref, href, raceHref, teamHref } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
 import { TeamOfWeekendStrip } from '../components/DriverCard';
+import { FinaleCard } from '../components/FinaleCard';
 
 /** Approximate session lengths, used only to show Done / Live / Next labels. */
 const SESSION_MINUTES: Record<string, number> = { Race: 120, Sprint: 60 };
@@ -199,6 +200,10 @@ export function Dashboard() {
         </div>
       )}
 
+      {/* Final weekend only, while a title is open; hidden in spoiler-free mode. */}
+      {!spoilers.standingsHidden && schedule.data && drivers.data && (
+        <FinaleCard schedule={schedule.data} drivers={drivers.data.standings} teams={teams.data?.standings ?? []} doneRound={drivers.data.round} />
+      )}
       {!spoilers.standingsHidden && <FavouriteStrip standings={drivers.data?.standings ?? []} races={results.data?.races ?? []} season={season} />}
       {/* The latest team of the weekend (rating rises), hidden in spoiler-free mode like the standings. */}
       {!spoilers.standingsHidden && <TeamOfWeekendStrip season={season} />}
