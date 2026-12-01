@@ -61,6 +61,10 @@ test('Live Timing: the finished race has gaps, charts, pit stops and strategy', 
   const rows = page.locator('table.timing tbody tr');
   await expect(rows).toHaveCount(22, { timeout: 30_000 });
   await expect(page.locator('.session-bar')).toContainText('FINISHED');
+  // A finished race never shows more laps than its distance (OpenF1 records an untimed cool-down lap for the winner).
+  const lapText = await page.locator('.session-bar .metric', { hasText: 'LAP' }).first().innerText();
+  const lapNums = lapText.match(/(\d+)\s*\/\s*(\d+)/);
+  if (lapNums) expect(Number(lapNums[1])).toBeLessThanOrEqual(Number(lapNums[2]));
   await expect(rows.nth(1)).toContainText(/\+\d+\.\d{3}/);
   await expect(page.locator('section[aria-labelledby="positions"] svg.pos-chart path')).toHaveCount(10, { timeout: 20_000 });
   await expect(page.locator('section[aria-labelledby="pitstops"] tbody tr').first()).toBeVisible();

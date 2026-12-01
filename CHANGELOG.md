@@ -14,6 +14,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Fixed
 
+- Live Timing: a finished race no longer reads "lap 58/57". OpenF1 records an untimed cool-down lap for the winner, which the page counted as the winner's current lap; it also left the winner's sector times blank. Checked on the Qatar Grand Prix.
 - Pages no longer jump while they load. The Dashboard waits for the champions banner before drawing its cards, the driver cards wait for qualifying data (so Team of the weekend no longer appears above them later), and Live Timing waits for the session bar's parts (and keeps room for the temperature chart and the knockout note), but no page waits more than about 1.5 seconds. Measured layout shift (CLS, where under 0.1 is good) fell from 0.31 to 0.01 on the Dashboard, 0.37 to under 0.01 on Drivers and 0.71 to about 0.08 on Live Timing on a phone (measured on a local build with Pit Wall's own data copy, as in production).
 - The card hint on Drivers says "Tap a card to turn it over" on touch screens and "Click" with a mouse.
 - On the narrowest phones (320 px wide) the top bar no longer runs 27 px past the screen edge, and the card filters on the Drivers page no longer push the page 3 px wider on small phones.

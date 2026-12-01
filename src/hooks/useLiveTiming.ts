@@ -235,7 +235,10 @@ export function useLiveTiming(session: Session | undefined, live: boolean, carDr
     const isRace = /race|sprint/i.test(session?.session_name ?? '') && !/qualifying|shootout/i.test(session?.session_name ?? '');
     const newestStart = Math.max(0, ...allLaps.map((l) => (l.date_start ? Date.parse(l.date_start) : 0)));
     const out = list.map((d): TimingRow => {
-      const mine = allLaps.filter((l) => l.driver_number === d.driver_number).sort((a, b) => a.lap_number - b.lap_number);
+      let mine = allLaps.filter((l) => l.driver_number === d.driver_number).sort((a, b) => a.lap_number - b.lap_number);
+      // Once a session is over, a final lap with no time is the cool-down lap after the flag (OpenF1 records one for
+      // the winner), not a lap being driven: leaving it in made a 57-lap race read "lap 58/57" with blank sectors.
+      if (!live && mine.length > 1 && mine[mine.length - 1].lap_duration == null) mine = mine.slice(0, -1);
       const completed = mine.filter((l) => l.lap_duration != null);
       const lastLap = completed[completed.length - 1];
       const pbLap = best('lap_duration', mine);
