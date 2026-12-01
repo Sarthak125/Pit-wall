@@ -799,7 +799,7 @@ test('driver cards: team of the weekend, rating change, the rating chart and sha
   expect(n).toBeGreaterThan(0);
   expect(n).toBeLessThanOrEqual(5);
   await expect(picks.first().locator('.dc-ribbon')).toHaveText('Driver of the weekend');
-  if (n > 1) await expect(picks.nth(1).locator('.dc-ribbon')).toHaveText('Team of the weekend');
+  if (n > 1) await expect(picks.nth(1).locator('.dc-ribbon')).toHaveText('Top riser');
   // Each pick says how far its rating rose, biggest first.
   const rises = (await totw.locator('.dc-totw-why .dc-up').allTextContents()).map((t) => Number(t.replace('▲', '')));
   expect(rises.every((r) => r > 0)).toBe(true);

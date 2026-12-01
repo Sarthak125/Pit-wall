@@ -21,6 +21,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Changed
 
+- Team of the weekend: the four cards after the Driver of the weekend now carry a **Top riser** ribbon instead of repeating the heading's "Team of the weekend".
 - The Dashboard loads the driver card code only when the Team of the weekend strip needs it, so the first download is slightly smaller.
 
 ## [1.1.0] - 2026-11-29

@@ -113,7 +113,7 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
   const building = !card.ratings;
   const rarity = special === 'dotw' ? 'dc-gold dc-special' : special === 'totw' ? 'dc-totw-card dc-special' : building ? 'dc-building' : card.pos === 1 ? 'dc-gold' : card.pos <= 3 ? 'dc-silver' : '';
   const rareLabel = special ? '' : building ? 'Building' : card.pos === 1 ? 'Leader' : card.pos <= 3 ? 'Top 3' : '';
-  const ribbon = special === 'dotw' ? 'Driver of the weekend' : special === 'totw' ? 'Team of the weekend' : '';
+  const ribbon = special === 'dotw' ? 'Driver of the weekend' : special === 'totw' ? 'Top riser' : '';
   const overall = card.overall;
   const ovrMove = overall != null && prev?.overall != null ? overall - prev.overall : 0;
 
