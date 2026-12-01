@@ -13,9 +13,17 @@ const PAD = { l: 34, r: 92, t: 12, b: 22 };
  * Track and air temperature through the session as two lines, each labelled at its end with the latest reading, and
  * how much it moved since the start. Hovering (or tapping) a point gives its time and both readings.
  */
-export function TempTrend({ points, start }: { points: TempPoint[]; start: number }) {
+export function TempTrend({ points, start, pending = false }: { points: TempPoint[]; start: number; pending?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
-  if (points.length < 3) return null;
+  if (points.length < 3) {
+    // While the readings are on their way, keep the chart's space so the page does not jump when it arrives.
+    return pending ? (
+      <div className="temp-trend" aria-hidden="true">
+        <div className="temp-trend-head"><span className="l">TEMPERATURE THROUGH THE SESSION</span><span className="muted">Waiting for the first readings…</span></div>
+        <svg viewBox={`0 0 ${W} ${H}`} />
+      </div>
+    ) : null;
+  }
   const all = points.flatMap((p) => [p.track, p.air]);
   const lo = Math.floor(Math.min(...all) / 5) * 5;
   const hi = Math.ceil(Math.max(...all) / 5) * 5 || lo + 5;

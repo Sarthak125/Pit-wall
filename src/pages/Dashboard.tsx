@@ -10,6 +10,7 @@ import type React from 'react';
 import { useLiveFeedSession } from '../hooks/useLiveFeed';
 import { feedMessages, feedWeather } from '../lib/f1adapter';
 import { lazy, Suspense, useMemo } from 'react';
+import { useGrace } from '../hooks/useGrace';
 import { LiveNowBanner, NextRaceCircuit } from '../components/DashboardExtras';
 import { WeekendWeather } from '../components/WeekendWeather';
 import { useQuery } from '@tanstack/react-query';
@@ -66,6 +67,8 @@ const TeamOfWeekendStrip = lazy(() => import('../components/DriverCard').then((m
 export function Dashboard() {
   const { season } = useSettings();
   const schedule = useSchedule(season);
+  // Stops holding the page for the champions banner after 1.5 s, so a slow source never leaves it blank.
+  const graceOver = useGrace();
   const drivers = useDriverStandings(season);
   const teams = useConstructorStandings(season);
   const results = useResults(season);
@@ -170,7 +173,7 @@ export function Dashboard() {
 
   // Until the champions banner's data is in, show one placeholder for the whole page: the banner sits at the top, so
   // drawing the cards first and the banner after would push everything down as the page loads.
-  const settling = !spoilers.standingsHidden && (champSchedule.isLoading || results.isLoading || schedule.isLoading);
+  const settling = !graceOver && !spoilers.standingsHidden && (champSchedule.isLoading || results.isLoading || schedule.isLoading);
   if (settling) {
     return (
       <>

@@ -347,6 +347,7 @@ export function useLiveTiming(session: Session | undefined, live: boolean, carDr
       currentLap: progress.lap ?? feedRowsList.reduce((m, r) => Math.max(m, r.lapsDone), 0),
       fastest: best,
       loading: false,
+      settling: false,
       error: null,
       updatedAt: feed.updatedAt,
       driversByNumber: new Map(drivers.map((d) => [d.driver_number, d])),
@@ -379,6 +380,8 @@ export function useLiveTiming(session: Session | undefined, live: boolean, carDr
     currentLap,
     fastest,
     loading,
+    /** Still waiting for the parts that change the session bar's size (weather, qualifying results). */
+    settling: loading || weather.loading || results.loading,
     error: errors[0] ?? null,
     updatedAt,
     driversByNumber: new Map((drivers.data ?? []).map((d) => [d.driver_number, d])),

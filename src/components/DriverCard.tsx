@@ -5,6 +5,7 @@ import { WikiAbout } from './WikiAbout';
 import { useDriverCards } from '../hooks/useDriverCards';
 import { useDriverStandings } from '../hooks/useSeason';
 import { StarIcon } from './Icons';
+import { turnHint } from '../lib/format';
 import { compareRows, ratingTier, shortRace, STAT_LABELS, statFigure, teamOfWeekend, type CardData, type CardSnapshot } from '../lib/driverCards';
 import { driverHref } from '../lib/router';
 import { setFavorite, useSettings } from '../lib/settings';
@@ -412,7 +413,7 @@ export function DriverCardGrid({ season }: { season: string }): ReactNode {
           </select>
         </label>
         <RoundPicker snapshots={snapshots} round={round} onChange={setRound} />
-        <span className="muted" style={{ fontSize: 12 }}>After round {last.round}. Click a card to turn it over.</span>
+        <span className="muted" style={{ fontSize: 12 }}>After round {last.round}. {turnHint()}</span>
       </div>
       <TeamOfWeekendRow snapshots={snapshots} round={last.round} photos={photos} trend={trend} ratingTrend={ratingTrend} prev={prev} />
       <div className="dc-collection">

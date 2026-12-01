@@ -1014,6 +1014,8 @@ html { zoom: 1.1; }
 .dc-collection .dc { max-width: 330px; }
 .dc-toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-bottom: 16px; }
 .dc-toolbar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.dc-toolbar label { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+.dc-toolbar select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .dc-driver { display: grid; grid-template-columns: minmax(0, 350px) minmax(0, 1fr); gap: 20px 28px; align-items: start; }
 @media (max-width: 760px) { .dc-driver { grid-template-columns: 1fr; justify-items: center; } .dc-driver > div:last-child { width: 100%; } }
 .dc-howto h3 { margin: 0 0 4px; font: 700 18px/1.2 var(--display); text-transform: uppercase; letter-spacing: .04em; }
@@ -1279,6 +1281,8 @@ html { zoom: 1.1; }
 .q-proj-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .q-proj-head .l { font-size: 12px; letter-spacing: 1px; color: var(--muted); font-weight: 600; }
 .q-proj-note { font-size: 12px; }
+/* On phones the projection note takes two lines; keep them while it loads so the bar does not grow. */
+@media (max-width: 599px) { .q-proj-note { flex-basis: 100%; min-height: 2.45em; } }
 .q-proj-items { display: flex; flex-wrap: wrap; gap: 8px; }
 .q-proj-item { display: grid; gap: 2px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; min-width: 110px; }
 .q-proj-item b { font-size: 18px; }
@@ -1448,3 +1452,12 @@ html { zoom: 1.1; }
 .finale-who li .muted { grid-column: 1 / -1; font-size: 12px; }
 .finale-lines { margin: 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
 @media (max-width: 700px) { .finale-body { grid-template-columns: 1fr; } }
+
+/* The narrowest phones (320 px): the top bar needs about 30 px more room. */
+@media (max-width: 340px) {
+  .topbar { padding-left: 8px; padding-right: 8px; gap: 6px; }
+  .topbar-tools { gap: 4px; }
+  .topbar .select { max-width: 98px; }
+  .topbar .icon-btn { width: 34px; }
+  .brand-name { font-size: 17px; }
+}

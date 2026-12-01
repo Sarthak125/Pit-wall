@@ -1,3 +1,4 @@
+import { useGrace } from '../hooks/useGrace';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getCircuitLaps, getLastCircuitQualifying } from '../api/jolpica';
@@ -101,6 +102,8 @@ export function LiveTiming() {
   const live = session ? isSessionLive(session, now) : false;
 
   const t = useLiveTiming(session, live, null);
+  // Hold the page for at most 1.5 s (see below), so a slow source never leaves it blank.
+  const graceOver = useGrace();
   const fav = useFavourite();
   const favTeam = useFavouriteTeam();
   const teamNums = t.rows.filter((r) => favTeam?.codes.has(r.driver.name_acronym)).map((r) => r.driver.driver_number);
@@ -176,7 +179,7 @@ export function LiveTiming() {
   const compass = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((deg % 360) + 360) % 360 / 45) % 8];
   // Hold the page until the session bar's parts are in (timing, pit loss, knockout history): drawn one by one, each
   // made the bar taller and pushed the timing tower down while the page loaded.
-  if (t.loading || layout.isLoading || qHistory.isLoading) return <Loading rows={10} />;
+  if (!graceOver && (t.settling || layout.isLoading || qHistory.isLoading)) return <Loading rows={10} />;
 
   return (
     <>
@@ -326,7 +329,7 @@ export function LiveTiming() {
             </div>
           </div>
         </div>
-        {!upcoming && <TempTrend points={t.temps} start={start} />}
+        {!upcoming && <TempTrend points={t.temps} start={start} pending={t.settling} />}
       </section>
 
       {hideSpoilers ? (

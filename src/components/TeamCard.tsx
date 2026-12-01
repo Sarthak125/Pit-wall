@@ -6,6 +6,7 @@ import { ratingTier, shortRace } from '../lib/driverCards';
 import { TEAM_STAT_LABELS, teamCardSnapshots, teamStatFigure, type TeamCardData, type TeamSnapshot } from '../lib/teamCards';
 import { teamColour } from '../lib/teams';
 import { BackChart, ShareButton } from './DriverCard';
+import { turnHint } from '../lib/format';
 import { useDriverPhotos, type DriverPhoto } from '../api/photos';
 import { Empty, ErrorBox, Loading } from './States';
 
@@ -186,7 +187,7 @@ export function TeamCardGrid({ season }: { season: string }): ReactNode {
             </select>
           </label>
         )}
-        <span className="muted" style={{ fontSize: 12 }}>After round {view.last.round}. Click a card to turn it over.</span>
+        <span className="muted" style={{ fontSize: 12 }}>After round {view.last.round}. {turnHint()}</span>
       </div>
       <TeamCardHowTo />
       <div className="dc-collection">

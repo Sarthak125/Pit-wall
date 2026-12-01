@@ -89,3 +89,7 @@ export const pad2 = (n: number) => String(n).padStart(2, '0');
 export function niceName(name: string): string {
   return name.replace(/\p{Lu}{2,}/gu, (w) => w[0] + w.slice(1).toLowerCase());
 }
+
+/** How to turn a card over: "Tap" on touch screens (no hover), "Click" with a mouse. */
+export const turnHint = () =>
+  `${typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches ? 'Tap' : 'Click'} a card to turn it over.`;
