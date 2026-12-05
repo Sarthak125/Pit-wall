@@ -42,7 +42,7 @@ export function Calendar() {
       <section className="card" aria-labelledby="cal">
         <div className="card-head">
           {/* While loading, a hidden stand-in year and button keep the header the size it will be. */}
-          <h1 className="h2" id="cal">{schedule.data?.[0]?.season ?? <span style={{ visibility: 'hidden' }}>0000</span>} Calendar</h1>
+          <h1 className="h2" id="cal">{schedule.data?.[0]?.season ? `${schedule.data[0].season} ` : schedule.isLoading ? <span style={{ visibility: 'hidden' }}>0000 </span> : ''}Calendar</h1>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span className="muted">Times in {timeZoneLabel()}</span>
             {schedule.isLoading && <span className="btn cal-btn" style={{ visibility: 'hidden' }} aria-hidden="true">Add remaining races to calendar</span>}

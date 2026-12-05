@@ -16,6 +16,10 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - Team cards (Drivers, Teams) and team pages show each team's car and engine for 2026, for example McLaren MCL40 with a Mercedes power unit. They come from formula1.com's team pages, since none of Pit Wall's data sources have them; earlier seasons show neither.
 
+### Fixed
+
+- Calendar: the title no longer starts with an empty gap (" Calendar") between seasons, when the new season's calendar is not out yet. The space kept for the year while the page loads (added in 1.1.1) stayed after loading when there was no year to show.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed
