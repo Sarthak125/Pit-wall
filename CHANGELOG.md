@@ -12,6 +12,8 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-06
+
 ### Fixed
 
 - Live Timing: a finished race no longer reads "lap 58/57". OpenF1 records an untimed cool-down lap for the winner, which the page counted as the winner's current lap; it also left the winner's sector times blank. Checked on the Qatar Grand Prix.
@@ -176,7 +178,8 @@ The first numbered release: everything Pit Wall did up to 29 November 2026. Befo
   - Rate-limit waits are capped, so a page never stalls.
 - **Readability:** larger text on all screens.
 
-[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Sarthak125/Pit-wall/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/Sarthak125/Pit-wall/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/Sarthak125/Pit-wall/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Sarthak125/Pit-wall/releases/tag/v1.0.0
