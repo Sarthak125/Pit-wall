@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <!-- Full-bleed background: Instagram crops to a circle, so no rounded square edges may show. -->
+  <rect width="1080" height="1080" fill="#0F1215"/>
+  <!-- The bars from public/icons/icon.svg, centred on their slanted outline (x 110-366, y 96-416) and scaled 2x. -->
+  <g transform="translate(540 540) scale(2) translate(-238 -256)">
+    <rect x="150" y="96" width="64" height="320" rx="10" fill="#E10600" transform="skewX(-14) translate(64 0)"/>
+    <rect x="262" y="96" width="64" height="200" rx="10" fill="#E8EAED" transform="skewX(-14) translate(64 0)"/>
+    <rect x="262" y="320" width="64" height="96" rx="10" fill="#E8EAED" transform="skewX(-14) translate(64 0)"/>
+  </g>
+</svg>
