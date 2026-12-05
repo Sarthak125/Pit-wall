@@ -7,6 +7,7 @@ import { announceUpdate, setUpdateHandler } from './lib/update';
 import { onLateData, onSlowChange, slowServers } from './api/http';
 import { startAccount } from './lib/account';
 import { startPush } from './lib/push';
+import './fonts.css';
 import './styles.css';
 
 const queryClient = new QueryClient({

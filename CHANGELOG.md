@@ -16,12 +16,14 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - Live Timing: a finished race no longer reads "lap 58/57". OpenF1 records an untimed cool-down lap for the winner, which the page counted as the winner's current lap; it also left the winner's sector times blank. Checked on the Qatar Grand Prix.
 - Pages no longer jump while they load. The Dashboard waits for the champions banner before drawing its cards, the driver cards wait for qualifying data (so Team of the weekend no longer appears above them later), and Live Timing waits for the session bar's parts (and keeps room for the temperature chart and the knockout note), but no page waits more than about 1.5 seconds. Measured layout shift (CLS, where under 0.1 is good) fell from 0.31 to 0.01 on the Dashboard, 0.37 to under 0.01 on Drivers and 0.71 to about 0.08 on Live Timing on a phone (measured on a local build with Pit Wall's own data copy, as in production).
+- Live Timing on phones no longer jumps while it loads on a real phone connection. The wait for the session bar's parts (above) runs out after 1.5 seconds, and on a phone connection the parts take 2 to 4 seconds, so the knockout times, pit loss and the other boxes still arrived late and pushed the timing tower down. The knockout times and pit loss now keep their place from the start (with dashes until the numbers arrive), and on phones the session boxes sit in a fixed grid so values filling in never reflow them. Lighthouse (phone, local production build): layout shift 0.53 to 0.00, score 54 to 77.
 - The card hint on Drivers says "Tap a card to turn it over" on touch screens and "Click" with a mouse.
 - On the narrowest phones (320 px wide) the top bar no longer runs 27 px past the screen edge, and the card filters on the Drivers page no longer push the page 3 px wider on small phones.
 - Live Timing: drivers out of the session are shown in muted text instead of faded out, which made their small text too faint to read easily (below the WCAG contrast minimum).
 
 ### Changed
 
+- Fonts (Barlow Condensed, Inter and JetBrains Mono) now come from Pit Wall's own site instead of Google Fonts, so the first paint no longer waits on Google's stylesheet: about 0.5 s sooner on every page in Lighthouse's phone test. They are also saved for offline use with the rest of the app, and shared card images use the same files.
 - Team of the weekend: the four cards after the Driver of the weekend now carry a **Top riser** ribbon instead of repeating the heading's "Team of the weekend".
 - The Dashboard loads the driver card code only when the Team of the weekend strip needs it, so the first download is slightly smaller.
 

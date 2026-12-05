@@ -6,17 +6,36 @@
 
 let fontCss: Promise<string> | null = null;
 
-/** The page's Google Fonts, with each font file inlined, so the image uses the same lettering as the app. */
+/** The font files named in @font-face rules, as [as written, full address] (relative ones resolved against `base`). */
+export function fontUrls(css: string, base: string): [string, string][] {
+  const written = [...new Set([...css.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)].map((m) => m[1]))];
+  return written.map((u) => [u, new URL(u, base).href]);
+}
+
+/** The page's fonts (src/fonts.css), with each font file inlined, so the image uses the same lettering as the app. */
 function embeddedFonts(): Promise<string> {
   if (fontCss) return fontCss;
   fontCss = (async () => {
-    const link = document.querySelector<HTMLLinkElement>('link[href*="fonts.googleapis.com/css"]');
-    if (!link) return '';
-    const css = await (await fetch(link.href)).text();
-    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]))];
+    const css: string[] = [];
+    let base = location.href;
+    for (const sheet of [...document.styleSheets]) {
+      let rules: CSSRuleList;
+      try {
+        rules = sheet.cssRules;
+      } catch {
+        continue; // another site's stylesheet: not readable, and not where the fonts are
+      }
+      for (const rule of [...rules]) if (rule instanceof CSSFontFaceRule) {
+        css.push(rule.cssText);
+        base = sheet.href ?? base;
+      }
+    }
+    if (!css.length) return '';
+    const text = css.join('\n');
+    const urls = fontUrls(text, base);
     const data = await Promise.all(
-      urls.map(async (u) => {
-        const blob = await (await fetch(u)).blob();
+      urls.map(async ([u, href]) => {
+        const blob = await (await fetch(href)).blob();
         return new Promise<[string, string]>((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve([u, String(r.result)]);
@@ -25,7 +44,7 @@ function embeddedFonts(): Promise<string> {
         });
       }),
     );
-    return data.reduce((out, [u, d]) => out.split(u).join(d), css);
+    return data.reduce((out, [u, d]) => out.split(u).join(d), text);
   })().catch(() => '');
   return fontCss;
 }

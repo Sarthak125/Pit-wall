@@ -97,6 +97,8 @@ src/components/  App shell, charts, live track map, live championship, gap chart
                  position chart, live driver and team views, team radio cards, FIA messages, strips, alerts, update
                  banner, champions banner, feed status, tyre strategy, long-run pace, rain watch, add to calendar, spoiler cover,
                  TV delay picker, race story, lap time comparison, fastest laps compared, race pace, Wikipedia cards, slow-server note, loading and error states
+public/fonts/    The app's fonts (Barlow Condensed, Inter, JetBrains Mono; Latin and Latin Extended), served from the site
+                 itself instead of Google Fonts; licence in OFL.txt, @font-face rules in src/fonts.css
 scripts/         Data copy jobs (mirror-jolpica.mjs, mirror-openf1.mjs, mirror-photos.mjs) and the copy freshness check (check-copy.mjs), run by the deploy workflow every 3 hours
 supabase/        Database setup (migrations, run once each in the SQL Editor): profiles with row rules (0001), roles (0002), admin
                  tools (0003), activity log, feedback and switches (0004), phone notifications (0005) and their schedule

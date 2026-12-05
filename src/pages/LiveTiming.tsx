@@ -240,8 +240,9 @@ export function LiveTiming() {
           </label>
           </div>
         </div>
-        {isGpQuali && t.quali && !hideSpoilers && (
-          <KnockoutTimes times={t.rows.map((r) => r.quali?.times ?? [null, null, null])} part={t.quali.part} entries={t.quali.entries} ratios={qHistory.data ?? null} loading={qHistory.isLoading} failed={qHistory.isError} />
+        {/* Drawn (empty) while the results load, so it does not push the timing tower down when they arrive. */}
+        {isGpQuali && (t.quali || t.settling) && !hideSpoilers && (
+          <KnockoutTimes times={t.rows.map((r) => r.quali?.times ?? [null, null, null])} part={t.quali?.part ?? null} entries={t.quali?.entries ?? []} ratios={qHistory.data ?? null} loading={qHistory.isLoading} failed={qHistory.isError} pending={!t.quali} />
         )}
         <div className="metrics">
           {qBar && (
@@ -274,14 +275,15 @@ export function LiveTiming() {
             <div className="l">{upcoming ? 'STARTS IN' : live ? (isRace ? 'ELAPSED' : 'TIME LEFT') : 'DURATION'}</div>
             <div className="v">{fmtDuration(upcoming ? start - now : live && !isRace ? remaining : elapsed)}</div>
           </div>
-          {pitLoss?.normal && (
-            <div className="metric" title="Estimated time lost making a pit stop (MultiViewer). Under a safety car or virtual safety car the field is slower, so a stop costs less.">
+          {/* Kept in place (as "-") while the circuit data loads, so the boxes do not reflow when it arrives. */}
+          {(pitLoss?.normal || layout.isLoading) && (
+            <div className="metric wide" title="Estimated time lost making a pit stop (MultiViewer). Under a safety car or virtual safety car the field is slower, so a stop costs less.">
               <div className="l">PIT LOSS</div>
-              <div className="v">{Number(pitLoss.normal).toFixed(1)}<span className="u"> s</span></div>
+              <div className="v">{pitLoss?.normal ? <>{Number(pitLoss.normal).toFixed(1)}<span className="u"> s</span></> : '-'}</div>
               <div className="s">
-                {pitLoss.sc ? `SC ${Number(pitLoss.sc).toFixed(1)} s` : ''}
-                {pitLoss.sc && pitLoss.vsc ? ' · ' : ''}
-                {pitLoss.vsc ? `VSC ${Number(pitLoss.vsc).toFixed(1)} s` : ''}
+                {pitLoss?.sc ? `SC ${Number(pitLoss.sc).toFixed(1)} s` : ''}
+                {pitLoss?.sc && pitLoss?.vsc ? ' · ' : ''}
+                {pitLoss?.vsc ? `VSC ${Number(pitLoss.vsc).toFixed(1)} s` : ''}
               </div>
             </div>
           )}
@@ -297,7 +299,7 @@ export function LiveTiming() {
             <div className="l">HUMIDITY</div>
             <div className="v">{wx ? `${Math.round(wx.humidity)}%` : '-'}</div>
           </div>
-          <div className="metric">
+          <div className="metric wide">
             <div className="l">WIND</div>
             <div className="v">
               {wx ? (
@@ -315,7 +317,7 @@ export function LiveTiming() {
             <div className="l">RAIN</div>
             <div className="v" style={{ color: wx?.rainfall ? 'var(--pit-blue)' : undefined }}>{wx ? (wx.rainfall ? 'Yes' : 'No') : '-'}</div>
           </div>
-          <div className="metric">
+          <div className="metric wide">
             <div className="l">STATUS</div>
             <div style={{ marginTop: 4 }}>
               {status ? (
@@ -1005,7 +1007,7 @@ function qualiLayout(rows: TimingRow[], quali: QualiState | null) {
  * Qualifying: the Q1 and Q2 cut-offs and the Q3 pole time (real once a part is over, live while it runs, projected
  * before it starts), plus the 107% time.
  */
-function KnockoutTimes({ times, part, entries, ratios, loading, failed }: { times: (number | null)[][]; part: number | null; entries: number[]; ratios: CutRatios | null; loading: boolean; failed: boolean }) {
+function KnockoutTimes({ times, part, entries, ratios, loading, failed, pending = false }: { times: (number | null)[][]; part: number | null; entries: number[]; ratios: CutRatios | null; loading: boolean; failed: boolean; pending?: boolean }) {
   const list = knockoutTimes(times, part, entries, ratios);
   const t107 = time107(times);
   const word = { final: 'Final', now: 'Right now', projected: 'Projected' } as const;
@@ -1028,7 +1030,7 @@ function KnockoutTimes({ times, part, entries, ratios, loading, failed }: { time
           <div key={k.part} className={`q-proj-item ${k.kind}`}>
             <span className="q-proj-label">{k.label}</span>
             <b className="mono">{k.time != null ? `${k.kind === 'projected' ? '≈ ' : ''}${fmtLap(k.time)}` : '-'}</b>
-            <span className="q-proj-kind">{word[k.kind]}</span>
+            <span className="q-proj-kind">{pending ? '\u00a0' : word[k.kind]}</span>
           </div>
         ))}
         <div className="q-proj-item rule" title="107% of the fastest Q1 lap: the slowest Q1 time sure to be allowed to start the race. The stewards can still let a slower car start.">

@@ -76,11 +76,6 @@ export default defineConfig({
             urlPattern: ({ url }) => url.hostname === 'api.openf1.org',
             handler: 'NetworkOnly',
           },
-          {
-            urlPattern: ({ url }) => url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
-            handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 365 * 24 * 3600 } },
-          },
         ],
       },
     }),
