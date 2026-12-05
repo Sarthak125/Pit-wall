@@ -16,6 +16,8 @@ Formula 1 has no public official API. This app uses free community APIs:
 | [Wikipedia](https://en.wikipedia.org/api/rest_v1/) REST API (page summaries) | The About cards: a short summary for drivers, teams and circuits (and a photo where a page shows a freely licensed one), found through the Wikipedia link Jolpica gives for each | Free, no key, allowed from the browser. Text under CC BY-SA 4.0; photos only from Wikimedia Commons, each with its own author and licence (linked). Cached for a week. The driver cards use the same lead photos, but from Pit Wall's own copy (see [Our own copy of the driver photos](#our-own-copy-of-the-driver-photos)). |
 | [MultiViewer](https://multiviewer.app) circuit API | Track outlines, turn numbers, marshal sectors and map rotation (Live Timing map and circuit overview), pit stop time loss estimates | Unofficial and free, no key. Layouts are cached on the device for a week. If MultiViewer has no layout for a circuit, the map is drawn from OpenF1's recorded car positions instead (see [Race and circuit pages](FEATURES.md#race-and-circuit-pages)); if that is not available either, the map says so and the rest of the page works as normal. |
 
+Each team's **car name and engine** (power unit maker) are not in any of these sources, so they are typed into `src/lib/teamCars.ts` by hand from [formula1.com's team pages](https://www.formula1.com/en/teams) (2026: checked 6 December 2026, matching the FIA entry list). A season that is not listed there shows neither. Parts bought from another team (gearbox, suspension) are not shown, because there is no official list.
+
 How some values are worked out:
 
 - **FIA message types** come from the stewards' standard wording in each message. A message with unusual wording lands in "Other".

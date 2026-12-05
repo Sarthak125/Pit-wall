@@ -17,6 +17,7 @@ import { raceStart } from '../lib/format';
 import { href, raceHref, useRouteParam } from '../lib/router';
 import { setFavoriteTeam, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
+import { TEAM_CAR_SOURCE, teamCar } from '../lib/teamCars';
 import { WikiAbout } from '../components/WikiAbout';
 import { useSpoilers } from '../hooks/useSpoilers';
 import { Compare } from './MyDriver';
@@ -140,6 +141,7 @@ function TeamProfile({ team, season, isFav = true }: { team: FavouriteTeam; seas
     ['Sprint points', rounds.reduce((a, r) => a + r.sprint.reduce((b, x) => b + Number(x.points), 0), 0), ''],
   ];
   const seasonLabel = schedule.data?.[0]?.season ?? (season === 'current' ? String(new Date().getFullYear()) : season);
+  const car = teamCar(results.data?.races[0]?.season, team.id);
 
   if (teams.error) return <ErrorBox error={teams.error} what="constructor standings" />;
   if (teams.isLoading) return <Loading rows={10} />;
@@ -159,6 +161,11 @@ function TeamProfile({ team, season, isFav = true }: { team: FavouriteTeam; seas
           <div className="kicker">{isFav ? 'Your team' : 'Team'}</div>
           <h1>{me?.Constructor.name ?? team.name}</h1>
           <div className="muted" style={{ marginTop: 6 }}>{pair.join(' · ')}{me?.Constructor.nationality ? ` · ${me.Constructor.nationality}` : ''}</div>
+          {car && (
+            <div className="muted" style={{ marginTop: 4 }}>
+              {car.car} · {car.engine} power unit · <a href={TEAM_CAR_SOURCE} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>formula1.com</a>
+            </div>
+          )}
         </div>
         {me && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>

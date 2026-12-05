@@ -5,6 +5,7 @@ import { useConstructorStandings, useResults } from '../hooks/useSeason';
 import { ratingTier, shortRace } from '../lib/driverCards';
 import { TEAM_STAT_LABELS, teamCardSnapshots, teamStatFigure, type TeamCardData, type TeamSnapshot } from '../lib/teamCards';
 import { teamColour } from '../lib/teams';
+import { teamCar, type TeamCar } from '../lib/teamCars';
 import { BackChart, ShareButton } from './DriverCard';
 import { turnHint } from '../lib/format';
 import { useDriverPhotos, type DriverPhoto } from '../api/photos';
@@ -30,7 +31,7 @@ function useTeamCards(season: string): { snapshots: TeamSnapshot[]; isLoading: b
  * figure under each, the drivers, and a back with the season's trend and the team's wins, podiums, poles and
  * retirements. Click, or use the turn button, to turn it over.
  */
-export function TeamCard({ team, prev, trend, ratingTrend, photos = {} }: { team: TeamCardData; prev?: TeamCardData | null; trend: [number, number][]; ratingTrend: [number, number][]; photos?: Record<string, DriverPhoto> }) {
+export function TeamCard({ team, prev, trend, ratingTrend, photos = {}, car = null }: { team: TeamCardData; prev?: TeamCardData | null; trend: [number, number][]; ratingTrend: [number, number][]; photos?: Record<string, DriverPhoto>; car?: TeamCar | null }) {
   const [flipped, setFlipped] = useState(false);
   const flipRef = useRef<HTMLDivElement>(null);
   const colour = teamColour(team.teamId || team.name);
@@ -109,6 +110,12 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {} }: { team
                 <div className="dc-tile"><b>{team.wins} W · {team.podiums} PD</b><span>Wins and podiums</span></div>
                 <div className="dc-tile"><b>{team.poles} P · {team.dnfs} DNF</b><span>Poles and retirements</span></div>
               </div>
+              {car && (
+                <div className="dc-tiles">
+                  <div className="dc-tile"><b>{car.car}</b><span>Car</span></div>
+                  <div className="dc-tile"><b>{car.engine}</b><span>Engine</span></div>
+                </div>
+              )}
               <div>
                 <h4>Drivers</h4>
                 <div className="dc-duel">
@@ -117,7 +124,7 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {} }: { team
               </div>
               <div className="dc-credit">
                 {pair.some((d) => photos[d.driverId]) && <>Photos: {pair.filter((d) => photos[d.driverId]).map((d, i) => <span key={d.driverId}>{i ? '; ' : ''}{d.family} by {photos[d.driverId].artist || 'unknown author'}, <a href={photos[d.driverId].page} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{photos[d.driverId].licence}</a></span>)}, via Wikimedia Commons. </>}
-                Ratings compare the team with every team that has run at least 3 rounds. Pit Wall rating, not an official measure.
+                Ratings compare the team with every team that has run at least 3 rounds. Pit Wall rating, not an official measure.{car ? ' Car and engine from formula1.com.' : ''}
               </div>
               <button type="button" className="dc-turn dc-turn-back" aria-label={`Turn ${team.name}'s card back over`} onClick={(e) => { e.stopPropagation(); turn(); }}>↻</button>
             </div>
@@ -159,6 +166,8 @@ export function TeamCardHowTo() {
 /** Every team's card, in championship order, after the latest round or a chosen one. */
 export function TeamCardGrid({ season }: { season: string }): ReactNode {
   const { snapshots, isLoading, error } = useTeamCards(season);
+  // The year the cards are from (last season's between seasons), for the car and engine names.
+  const year = useResults(season).data?.races[0]?.season;
   const photos = useDriverPhotos();
   const [round, setRound] = useState<number | null>(null);
   const view = useMemo(() => {
@@ -193,7 +202,7 @@ export function TeamCardGrid({ season }: { season: string }): ReactNode {
       <div className="dc-collection">
         {teams.map((t) => (
           <div className="dc-item" key={t.teamId}>
-            <TeamCard team={t} prev={view.prev?.teams[t.teamId]} trend={view.trend(t.teamId)} ratingTrend={view.ratingTrend(t.teamId)} photos={photos} />
+            <TeamCard team={t} prev={view.prev?.teams[t.teamId]} trend={view.trend(t.teamId)} ratingTrend={view.ratingTrend(t.teamId)} photos={photos} car={teamCar(year, t.teamId)} />
             <div className="dc-actions"><span className="muted">{t.drivers.slice(0, 2).map((d) => d.family).join(' and ')}</span><span className="dc-actions-r"><ShareButton name={t.name} /></span></div>
           </div>
         ))}

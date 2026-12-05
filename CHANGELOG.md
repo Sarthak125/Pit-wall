@@ -12,6 +12,10 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ## [Unreleased]
 
+### Added
+
+- Team cards (Drivers, Teams) and team pages show each team's car and engine for 2026, for example McLaren MCL40 with a Mercedes power unit. They come from formula1.com's team pages, since none of Pit Wall's data sources have them; earlier seasons show neither.
+
 ## [1.1.1] - 2026-12-06
 
 ### Fixed
