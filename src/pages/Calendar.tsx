@@ -41,9 +41,11 @@ export function Calendar() {
     <>
       <section className="card" aria-labelledby="cal">
         <div className="card-head">
-          <h1 className="h2" id="cal">{schedule.data?.[0]?.season ?? ''} Calendar</h1>
+          {/* While loading, a hidden stand-in year and button keep the header the size it will be. */}
+          <h1 className="h2" id="cal">{schedule.data?.[0]?.season ?? <span style={{ visibility: 'hidden' }}>0000</span>} Calendar</h1>
           <span style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span className="muted">Times in {timeZoneLabel()}</span>
+            {schedule.isLoading && <span className="btn cal-btn" style={{ visibility: 'hidden' }} aria-hidden="true">Add remaining races to calendar</span>}
             {(() => {
               // The races still to come (whose race has not started), as one calendar file.
               const left = (schedule.data ?? []).filter((r) => (raceStart(r)?.getTime() ?? 0) > Date.now());
@@ -59,7 +61,7 @@ export function Calendar() {
             <button role="tab" className="tab" aria-selected={view === 'table'} onClick={() => setView('table')}>Table</button>
           </div>
         ) : null}
-        {schedule.data?.length && view === 'timeline' ? <CalendarTimeline races={schedule.data} results={resultsByRound} hidden={hidden} now={now} /> : schedule.data?.length && view === 'month' ? <CalendarMonth races={schedule.data} results={resultsByRound} hidden={hidden} now={now} /> : schedule.error ? <ErrorBox error={schedule.error} what="the calendar" /> : schedule.isLoading ? <Loading rows={12} /> : !schedule.data?.length ? <Empty>{season === 'current' ? 'The new season\'s calendar has not been published yet. Pick an earlier season above to see past calendars.' : 'No races published for this season.'}</Empty> : (
+        {schedule.data?.length && view === 'timeline' ? <CalendarTimeline races={schedule.data} results={resultsByRound} hidden={hidden} now={now} /> : schedule.data?.length && view === 'month' ? <CalendarMonth races={schedule.data} results={resultsByRound} hidden={hidden} now={now} /> : schedule.error ? <ErrorBox error={schedule.error} what="the calendar" /> : schedule.isLoading ? <Loading rows={12} minHeight="100vh" /> : !schedule.data?.length ? <Empty>{season === 'current' ? 'The new season\'s calendar has not been published yet. Pick an earlier season above to see past calendars.' : 'No races published for this season.'}</Empty> : (
           <div className="scroll-x">
             <table className="tbl cal-tbl">
               <thead>
