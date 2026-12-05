@@ -390,7 +390,9 @@ export function DriverCardGrid({ season }: { season: string }): ReactNode {
   const [round, setRound] = useState<number | null>(null);
   const { last, prev, trend, ratingTrend } = useMemo(() => pick(snapshots, round), [snapshots, round]);
   if (error) return <ErrorBox error={error} what="driver cards" />;
-  if (isLoading) return <Loading rows={6} />;
+  // A screen tall, like the card grid it stands in for: the footer stays below the screen instead of showing under the
+  // placeholder and then being pushed down when the cards arrive.
+  if (isLoading) return <Loading rows={6} minHeight="100vh" />;
   if (!last) return <Empty>Cards appear after the first race.</Empty>;
   const all = Object.values(last.cards);
   const teams = [...new Set(all.map((c) => c.team))].sort();

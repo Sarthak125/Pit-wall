@@ -6,9 +6,9 @@ export function Skeleton({ h = 20, w = '100%' }: { h?: number; w?: number | stri
   return <div className="skeleton" style={{ height: h, width: w }} aria-hidden="true" />;
 }
 
-export function Loading({ rows = 5 }: { rows?: number }) {
+export function Loading({ rows = 5, minHeight }: { rows?: number; minHeight?: string }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} role="status" aria-label="Loading">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight }} role="status" aria-label="Loading">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} h={28} />
       ))}
