@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { DailyGuess } from '../components/DailyGuess';
 import { HigherLower } from '../components/HigherLower';
+import { StatBattle } from '../components/StatBattle';
 import { Footer } from '../components/Shell';
 
 const GAMES = {
   daily: { name: 'Daily driver', about: "Guess today's mystery driver from their real stats for one season, 2022 to 2025. Each wrong guess or skip shows another clue." },
   hl: { name: 'Higher or lower', about: 'Two drivers, one real stat from their season. Tap the one with the better figure, and see how long a run you can make.' },
+  battle: { name: 'Stat battle', about: 'You and the computer get six driver cards each. Each round the top cards meet: pick a stat, and the better real figure wins both cards.' },
 } as const;
 
 /** Game prototypes. Not linked from the navigation: reached only at #/play while they are being play-tested. */
@@ -24,7 +26,7 @@ export function Play() {
           </div>
         </div>
         <p className="muted" style={{ marginTop: 6 }}>{GAMES[game].about} Stats from Jolpica-F1.</p>
-        {game === 'daily' ? <DailyGuess /> : <HigherLower />}
+        {game === 'daily' ? <DailyGuess /> : game === 'hl' ? <HigherLower /> : <StatBattle />}
       </section>
       <Footer />
     </>
