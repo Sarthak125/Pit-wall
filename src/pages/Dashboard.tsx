@@ -474,7 +474,7 @@ function NextRace({ race, total }: { race: Race; total: number }) {
   );
 }
 
-/** No race to count down to: the season is over and the next calendar is not out yet. */
+/** No race to count down to: the season is over and Jolpica has no calendar for the next one yet (it may already be published elsewhere). */
 function SeasonComplete({ year, upcoming }: { year: string; upcoming?: string }) {
   // "upcoming": Jolpica has moved on to the new season but has no calendar for it yet.
   const next = upcoming ?? (year ? String(Number(year) + 1) : '');
@@ -486,7 +486,7 @@ function SeasonComplete({ year, upcoming }: { year: string; upcoming?: string })
         {done ? `That's the ${done} season` : 'No upcoming races'}
       </h1>
       <div className="muted">
-        {next ? `The ${next} calendar has not been published yet. The first race shows here with its countdown as soon as it is.` : 'The calendar has no more races.'}
+        {next ? <>The {next} calendar isn't in Pit Wall's race data yet. The first race shows here with its countdown as soon as it is. Until then, the official calendar is on <a href="https://www.formula1.com" target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>formula1.com</a>.</> : 'The calendar has no more races.'}
       </div>
       {done && <a className="link" href={href('review')}>The {done} season review →</a>}
     </div>
