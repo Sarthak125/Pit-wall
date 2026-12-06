@@ -49,6 +49,7 @@ export function usePoll<T>(
 
   useEffect(() => {
     if (!key) {
+      // eslint-disable-next-line react/set-state-in-effect -- the key changed to none: clear what the previous key loaded.
       setState({ key, data: undefined, error: null, loading: false, updatedAt: null });
       return;
     }
@@ -101,7 +102,7 @@ export function usePoll<T>(
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [key, intervalMs]);
+  }, [key, intervalMs, startDelayMs]);
 
   if (state.key !== key) {
     const saved = key ? memory.get(key) : undefined;

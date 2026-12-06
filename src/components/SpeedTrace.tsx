@@ -154,13 +154,9 @@ function TraceCharts({ model, colours, names }: { model: { pa: TracePoint[]; pb:
   }, []);
   const { pa, pb, length, gap } = model;
   const x = (d: number) => L + (d / length) * (W - L - R);
-  let top = 20;
-  const panels = PANELS.map((p) => {
-    const y0 = top;
-    top += p.h + GAP_Y;
-    return { ...p, y0 };
-  });
-  const H = top - GAP_Y + AXIS;
+  const panels = PANELS.map((p, i) => ({ ...p, y0: 20 + PANELS.slice(0, i).reduce((s, q) => s + q.h + GAP_Y, 0) }));
+  const last = panels[panels.length - 1];
+  const H = last.y0 + last.h + AXIS;
   const maxSpeed = Math.ceil(Math.max(...pa.map((p) => p.speed), ...pb.map((p) => p.speed)) / 50) * 50;
   const minSpeed = Math.max(0, Math.floor(Math.min(...pa.map((p) => p.speed), ...pb.map((p) => p.speed)) / 50) * 50);
   const gapMax = Math.max(0.1, ...gap.map((g) => Math.abs(g.gap)));

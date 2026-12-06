@@ -24,6 +24,9 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Dashboard and Calendar: between seasons, the note no longer says the new calendar "has not been published yet" when only Pit Wall's race data (Jolpica) is missing it, as with 2027, which F1 has already announced. It now says the calendar isn't in Pit Wall's data yet and links to formula1.com for the official one.
 - Standings: no "After round 0" for a season that hasn't started.
 - Dashboard: the Track conditions card no longer says "No weather readings yet" above "Last reading from …". With no reading it names the session it has none for, and the time beside a reading is when it was taken (with the day, once the session is over), not when the page loaded it.
+- Dashboard: once the race has started, the next-race card says "Race day" instead of "Next race", and no longer says "Until lights out".
+- Season picker: on the narrowest phones (340 px and below) it reads "2026 now" and "2027 next", so the year is not cut off.
+- Dashboard: during a live session the LIVE banner's space is kept while the live data loads, so the page no longer jumps down when it appears (on a device that has opened Pit Wall before; a first visit still has to wait for the calendar).
 
 ## [1.1.1] - 2026-12-06
 

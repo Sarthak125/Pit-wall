@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRainWatch } from '../api/weather';
 import { fmtShortClock } from '../lib/format';
+import { useNow } from '../hooks/usePoll';
 
 /**
  * Rain watch for a session in progress: will it rain at the circuit in the next 2 hours? A headline, 15-minute rain
  * bars and the next 3 hours' chance of rain, from Open-Meteo, refreshed every 10 minutes.
  */
 export function RainWatch({ lat, long, compact = false }: { lat?: string; long?: string; compact?: boolean }) {
+  const now = useNow(60_000);
   const q = useQuery({
     queryKey: ['rain-watch', lat, long],
     enabled: !!lat && !!long,
@@ -18,7 +20,6 @@ export function RainWatch({ lat, long, compact = false }: { lat?: string; long?:
   if (q.error) return <div className="rain-watch muted" role="status">Rain watch: the weather service is not answering right now.</div>;
   if (!q.data) return <div className="rain-watch muted">Rain watch: loading…</div>;
   const { quarters, hours } = q.data;
-  const now = Date.now();
   const next = quarters.filter((x) => x.t + 15 * 60_000 > now);
   // Light rain starts to matter for slick tyres from a few tenths of a millimetre per quarter hour.
   const wet = next.find((x) => x.mm >= 0.1);

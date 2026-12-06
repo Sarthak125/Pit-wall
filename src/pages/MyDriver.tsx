@@ -68,6 +68,7 @@ function PickFavourite({ standings, loading }: { standings: DriverStanding[]; lo
 }
 
 function Profile({ code, name: givenName, season, isFav }: { code: string; name: string; season: string; isFav: boolean }) {
+  const now = useNow(60_000);
   const standings = useDriverStandings(season);
   const results = useResults(season);
   const schedule = useSchedule(season);
@@ -101,7 +102,7 @@ function Profile({ code, name: givenName, season, isFav }: { code: string; name:
   const stats = useMemo(() => seasonStats(gpRows, sprintRows, q, code), [gpRows, sprintRows, q, code]);
   // Jolpica's standings "round" can run ahead of the results, so count finished races from the results themselves.
   const doneRound = races.reduce((m, r) => (r.Results?.length ? Math.max(m, Number(r.round)) : m), 0);
-  const seasonLabel = schedule.data?.[0]?.season ?? (season === 'current' ? String(new Date().getFullYear()) : season);
+  const seasonLabel = schedule.data?.[0]?.season ?? (season === 'current' ? String(new Date(now).getFullYear()) : season);
 
   if (standings.error) return <ErrorBox error={standings.error} what="standings" />;
   if (standings.isLoading) return <Loading rows={10} />;
@@ -358,7 +359,7 @@ function TitleMaths({ me, list, schedule, doneRound, sprintsDone }: { me: Driver
 }
 
 function Career({ driverId }: { driverId: string }) {
-  const year = new Date().getFullYear();
+  const year = new Date(useNow(60_000)).getFullYear();
   const counts = useQuery({ queryKey: ['career-counts', driverId], queryFn: () => getCareerCounts(driverId), staleTime: 60 * 60_000 });
   // Titles and points need one request per season, so they load after the counts.
   const titles = useQuery({ queryKey: ['career-titles', driverId], enabled: !!counts.data, queryFn: () => getCareerTitles(driverId, year), staleTime: 60 * 60_000 });

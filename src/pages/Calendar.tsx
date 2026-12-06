@@ -48,7 +48,7 @@ export function Calendar() {
             {schedule.isLoading && <span className="btn cal-btn" style={{ visibility: 'hidden' }} aria-hidden="true">Add remaining races to calendar</span>}
             {(() => {
               // The races still to come (whose race has not started), as one calendar file.
-              const left = (schedule.data ?? []).filter((r) => (raceStart(r)?.getTime() ?? 0) > Date.now());
+              const left = (schedule.data ?? []).filter((r) => (raceStart(r)?.getTime() ?? 0) > now);
               return left.length ? <AddToCalendar races={left} label={left.length === schedule.data!.length ? 'Add season to calendar' : `Add remaining ${left.length} race${left.length === 1 ? '' : 's'} to calendar`} name={`F1 ${left[0].season}`} filename={`f1-${left[0].season}-calendar.ics`} /> : null;
             })()}
           </span>

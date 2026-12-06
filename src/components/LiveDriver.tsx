@@ -45,6 +45,7 @@ export function LiveDriver({ session, code, alerts = true }: { session: Session;
   const [byLap, setByLap] = useState(() => new Map<number, { ahead: number | null; behind: number | null }>());
   const lap = row?.lapsDone ?? 0;
   useEffect(() => {
+    // eslint-disable-next-line react/set-state-in-effect -- records each lap's gaps once as laps complete; the map is history, not derived from props.
     if (lap && !byLap.has(lap)) setByLap((m) => new Map(m).set(lap, { ahead: gapAhead, behind: gapBehind }));
   }, [lap, byLap, gapAhead, gapBehind]);
   const prev = byLap.get(lap - 1);

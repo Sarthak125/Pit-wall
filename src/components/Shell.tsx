@@ -53,13 +53,15 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
   // The year "current" stands for comes from the calendar itself: around New Year it can differ from today's year.
   const account = useAccount();
   const isAdmin = account.status === 'signed-in' && account.role !== 'user';
-  const year = Number(calendar.data?.[0]?.season) || new Date().getFullYear();
+  const now = useNow(60_000);
+  const year = Number(calendar.data?.[0]?.season) || new Date(now).getFullYear();
   // Once the current season's last race has started, offer next season too as soon as Jolpica has its calendar (it can
   // have it weeks before it moves "current" on). Same query as the Dashboard's countdown, so no extra request there.
-  const now = useNow(60_000);
   const lastStart = calendar.data?.length ? raceStart(calendar.data[calendar.data.length - 1])?.getTime() : undefined;
   const following = useSchedule(String(year + 1), lastStart !== undefined && lastStart < now);
   const next = following.data?.length ? String(year + 1) : null;
+  // On the narrowest phones "2026 (current)" does not fit beside the logo and buttons, so the labels get shorter.
+  const tiny = window.matchMedia?.('(max-width: 340px)').matches;
   const seasons = [...(next ? [next] : []), 'current', ...Array.from({ length: 4 }, (_, i) => String(year - 1 - i))];
   // Someone who picked next season early follows "current" once Jolpica moves on to it.
   useEffect(() => {
@@ -93,7 +95,7 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
             <select className="select" aria-label="Season" value={season} onChange={(e) => updateSettings({ season: e.target.value })}>
               {seasons.map((s) => (
                 <option key={s} value={s}>
-                  {s === 'current' ? `${year} (current)` : s === next ? `${s} (next)` : s}
+                  {s === 'current' ? `${year} ${tiny ? 'now' : '(current)'}` : s === next ? `${s} ${tiny ? 'next' : '(next)'}` : s}
                 </option>
               ))}
             </select>

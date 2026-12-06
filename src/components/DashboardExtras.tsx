@@ -1,36 +1,45 @@
+import { useMemo } from 'react';
 import { useLiveFeedSession } from '../hooks/useLiveFeed';
 import { ErrorBox } from './States';
-import { OpenF1BlockedError } from '../lib/openf1Window';
+import { liveWindows, OpenF1BlockedError, savedWindows } from '../lib/openf1Window';
 import { useQuery } from '@tanstack/react-query';
 import { getCircuitLaps, type Race } from '../api/jolpica';
 import { isSessionLive } from '../api/openf1';
 import { useNow } from '../hooks/usePoll';
-import { useLatestSessions } from '../hooks/useSeason';
+import { useGrace } from '../hooks/useGrace';
+import { useLatestSessions, useSchedule } from '../hooks/useSeason';
 import { fmtDuration } from '../lib/format';
 import { href, raceHref } from '../lib/router';
 import { lapLengthKm } from '../lib/trackGeometry';
-import { useCircuitLayout } from './CircuitOverview';
+import { useCircuitLayout } from '../hooks/useCircuitLayout';
 import { TrackOutline } from './TrackOutline';
 
 /** A banner while any session of the current weekend is running, linking to Live Timing. */
 export function LiveNowBanner() {
   const sessions = useLatestSessions();
   const fromFeed = useLiveFeedSession().session;
+  const calendar = useSchedule('current');
   const now = useNow(1000);
+  const settled = useGrace(8000);
   const live = [...(sessions.data ?? []), ...(fromFeed ? [fromFeed] : [])].find((s) => isSessionLive(s, now));
-  if (!live) return null;
-  const started = now >= Date.parse(live.date_start);
-  return (
-    <a className="live-banner" href={href('live')}>
+  // The session the calendar (or, until it loads, the copy saved on a previous visit) says is on. Its name is used for the banner, so the stand-in below matches it exactly.
+  const due = useMemo(() => (calendar.data ? liveWindows(calendar.data) : savedWindows()), [calendar.data]).find((w) => now >= w.start && now <= w.end + 15 * 60_000);
+  // While the live data is still loading (a few seconds on a slow phone), keep the banner's space so the page does
+  // not jump down when it arrives.
+  if (!live && (!due || settled)) return null;
+  const started = live ? now >= Date.parse(live.date_start) : true;
+  const body = (
+    <>
       <span className="pill tone-solid" style={{ borderRadius: 6, padding: '6px 12px', fontSize: 12, letterSpacing: 1 }}>
         <span className="dot live-dot on" style={{ background: '#fff' }} />
         LIVE
       </span>
-      <span style={{ fontWeight: 600 }}>{live.location} · {live.session_name} is {started ? 'running now' : 'about to start'}</span>
-      {started && <span className="muted mono">{fmtDuration(now - Date.parse(live.date_start))}</span>}
+      <span style={{ fontWeight: 600 }}>{due ? `${due.raceName} · ${due.session}` : `${live!.location} · ${live!.session_name}`} is {started ? 'running now' : 'about to start'}</span>
+      {started && <span className="muted mono">{fmtDuration(now - (live ? Date.parse(live.date_start) : due!.start))}</span>}
       <span className="live-banner-cta">Open Live Timing →</span>
-    </a>
+    </>
   );
+  return live ? <a className="live-banner" href={href('live')}>{body}</a> : <div className="live-banner" style={{ visibility: 'hidden' }} aria-hidden="true">{body}</div>;
 }
 
 /** Next race's circuit: map with sectors and turns, and the key facts, linking to the full race and circuit page. */

@@ -1,14 +1,7 @@
 import type { Result } from '../api/jolpica';
 import { finishLabel } from '../lib/calendarBoard';
-import { useSettings } from '../lib/settings';
 import { driverHref } from '../lib/router';
 import { teamColour } from '../lib/teams';
-
-/** The favourite driver's result in a race, if they took part: "Your driver · P5 Lewis Hamilton". */
-export function useMyFinish(results: Result[] | undefined): Result | undefined {
-  const { favoriteDriver } = useSettings();
-  return favoriteDriver ? results?.find((x) => x.Driver.code === favoriteDriver) : undefined;
-}
 
 export function MyFinish({ result, compact }: { result: Result; compact?: boolean }) {
   const label = finishLabel(result);

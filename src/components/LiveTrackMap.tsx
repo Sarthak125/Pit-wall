@@ -70,6 +70,7 @@ export function LiveTrackMap({ session, live, drivers, messages, laps, favNum, t
     newest.current = 0;
     const h = live ? Date.now() - LIVE_DELAY_MS : end - 60_000;
     headRef.current = h;
+    // eslint-disable-next-line react/set-state-in-effect -- a new session resets the playhead once, which can only happen after the session changes.
     setHead(h);
     setPlaying(live);
   }, [session.session_key, live, end]);
@@ -213,6 +214,7 @@ export function LiveTrackMap({ session, live, drivers, messages, laps, favNum, t
   if (!geo) return <div className="empty">Loading the circuit…</div>;
 
   const cars = drivers
+    // eslint-disable-next-line react/refs -- the position buffer is filled outside React for smooth animation; `head` state changes trigger the re-render that reads it.
     .map((d) => {
       const p = position(buffer.current.get(d.driver_number), head);
       return p ? { d, ...geo.project(p.x, p.y), stale: p.stale } : null;

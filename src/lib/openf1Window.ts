@@ -39,8 +39,11 @@ let windows: LiveWindow[] = (() => {
   }
 })();
 
-/** Called with the current season's calendar. */
-export function setLiveWindows(races: Race[]) {
+/** The windows last saved on this device (from its previous visit), before this visit's calendar arrives. */
+export const savedWindows = (): LiveWindow[] => windows;
+
+/** Each session's window from a calendar. */
+export function liveWindows(races: Race[]): LiveWindow[] {
   const out: LiveWindow[] = [];
   for (const r of races) {
     for (const s of SESSIONS) {
@@ -52,6 +55,12 @@ export function setLiveWindows(races: Race[]) {
       out.push({ raceName: r.raceName, session: s.label, start, end, freeAt: end + 30 * MIN });
     }
   }
+  return out;
+}
+
+/** Called with the current season's calendar. */
+export function setLiveWindows(races: Race[]) {
+  const out = liveWindows(races);
   if (!out.length) return;
   windows = out;
   try {

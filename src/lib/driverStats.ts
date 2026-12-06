@@ -107,14 +107,20 @@ export function headToHead(races: RaceWithResults[], quali: RaceWithQualifying[]
     if (rb && isClassified(rb) && pos(rb) === 1) h.winsB++;
     if (!ra || !rb) continue;
     const ca = isClassified(ra), cb = isClassified(rb);
-    if (ca && cb) pos(ra) < pos(rb) ? h.racesA++ : h.racesB++;
+    if (ca && cb) {
+      if (pos(ra) < pos(rb)) h.racesA++;
+      else h.racesB++;
+    }
     else if (ca) h.racesA++;
     else if (cb) h.racesB++;
   }
   for (const q of quali) {
     const qa = q.QualifyingResults?.find((x) => x.Driver.code === a);
     const qb = q.QualifyingResults?.find((x) => x.Driver.code === b);
-    if (qa && qb) Number(qa.position) < Number(qb.position) ? h.qualiA++ : h.qualiB++;
+    if (qa && qb) {
+      if (Number(qa.position) < Number(qb.position)) h.qualiA++;
+      else h.qualiB++;
+    }
   }
   return h;
 }

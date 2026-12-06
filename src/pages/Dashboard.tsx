@@ -411,7 +411,7 @@ function NextRace({ race, total }: { race: Race; total: number }) {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
       <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <p className="kicker">
-          Round {race.round} of {total} · Next race
+          Round {race.round} of {total} · {msLeft > 0 ? 'Next race' : 'Race day'}
         </p>
         <div>
           <h1 className="race-title" id="next-race">
@@ -441,7 +441,7 @@ function NextRace({ race, total }: { race: Race; total: number }) {
           </a>
         )}
         <div className="muted" style={{ fontSize: 12 }}>
-          Until lights out · times in {timeZoneLabel()}
+          {msLeft > 0 ? 'Until lights out · ' : ''}Times in {timeZoneLabel()}
         </div>
         <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <AddToCalendar races={[race]} />
