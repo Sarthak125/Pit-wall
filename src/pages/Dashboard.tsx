@@ -575,13 +575,14 @@ function Conditions({ race }: { race?: Race }) {
           ))}
         </div>
       ) : (
-        <Empty>No weather readings yet.</Empty>
+        <Empty>{current ? `No weather readings from ${current.session_name}, ${current.location}.` : 'No weather readings yet.'}</Empty>
       )}
       {live && race?.Circuit.Location.lat && <RainWatch lat={race.Circuit.Location.lat} long={race.Circuit.Location.long} compact />}
-      {current && (
+      {current && (live || w) && (
         <div className="muted" style={{ fontSize: 12, marginTop: 'auto' }}>
           {live ? 'Live from' : 'Last reading from'} {current.session_name}, {current.location}
-          {weather.dataUpdatedAt ? ` · ${fmtShortClock(new Date(weather.dataUpdatedAt))}` : ''}
+          {/* When the reading was taken (not when the page fetched it); with the day once the session is over. */}
+          {w && !useFeed ? ` · ${live ? '' : `${fmtWeekdayDate(new Date(w.date))} · `}${fmtShortClock(new Date(w.date))}` : ''}
           {live && (
             <>
               {' · '}

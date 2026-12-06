@@ -22,6 +22,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Calendar: the title no longer starts with an empty gap (" Calendar") between seasons, when the new season's calendar is not out yet. The space kept for the year while the page loads (added in 1.1.1) stayed after loading when there was no year to show.
 - Dashboard and Calendar: between seasons, the note no longer says the new calendar "has not been published yet" when only Pit Wall's race data (Jolpica) is missing it, as with 2027, which F1 has already announced. It now says the calendar isn't in Pit Wall's data yet and links to formula1.com for the official one.
 - Standings: no "After round 0" for a season that hasn't started.
+- Dashboard: the Track conditions card no longer says "No weather readings yet" above "Last reading from …". With no reading it names the session it has none for, and the time beside a reading is when it was taken (with the day, once the session is over), not when the page loaded it.
 
 ## [1.1.1] - 2026-12-06
 
