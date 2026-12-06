@@ -75,8 +75,8 @@ export function Standings() {
             <h1 className="h2" id="d">Drivers' Championship</h1>
             {!hidden && <ProvisionalNote data={drivers.data} />}
             <OffseasonNote data={drivers.data} />
-            {/* Hidden until the results load, but holding its place so the header does not rewrap and move the link. */}
-            <span className="muted" style={results.data ? undefined : { visibility: 'hidden' }} aria-hidden={results.data ? undefined : true}>After round {results.data ? standRound : '00'}</span>
+            {/* Hidden until the results load (and before a season's first round), but holding its place so the header does not rewrap and move the link. */}
+            <span className="muted" style={results.data && standRound ? undefined : { visibility: 'hidden' }} aria-hidden={results.data && standRound ? undefined : true}>After round {results.data && standRound ? standRound : '00'}</span>
             <a className="link" href={href('review')}>Season review →</a>
           </div>
           {hidden ? <SpoilerCover what="The standings" /> : drivers.error ? <ErrorBox error={drivers.error} what="driver standings" /> : drivers.isLoading ? <Loading rows={12} minHeight="100vh" /> : !drivers.data?.standings.length ? <Empty>No standings yet.</Empty> : (

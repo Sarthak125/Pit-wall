@@ -15,11 +15,13 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 ### Added
 
 - Team cards (Drivers, Teams) and team pages show each team's car and engine for 2026, for example McLaren MCL40 with a Mercedes power unit. They come from formula1.com's team pages, since none of Pit Wall's data sources have them; earlier seasons show neither.
+- Season picker: after the season's last race, the next season shows at the top (for example "2027 (next)") as soon as its calendar is in Pit Wall's race data, without waiting for Jolpica to make it the current season. Picking it shows its calendar and the countdown to its first race.
 
 ### Fixed
 
 - Calendar: the title no longer starts with an empty gap (" Calendar") between seasons, when the new season's calendar is not out yet. The space kept for the year while the page loads (added in 1.1.1) stayed after loading when there was no year to show.
 - Dashboard and Calendar: between seasons, the note no longer says the new calendar "has not been published yet" when only Pit Wall's race data (Jolpica) is missing it, as with 2027, which F1 has already announced. It now says the calendar isn't in Pit Wall's data yet and links to formula1.com for the official one.
+- Standings: no "After round 0" for a season that hasn't started.
 
 ## [1.1.1] - 2026-12-06
 

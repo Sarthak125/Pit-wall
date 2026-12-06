@@ -26,7 +26,9 @@ const emptyRaces = (season) => ({ MRData: { limit: '100', offset: '0', total: '0
 const emptyStandings = (season) => ({ MRData: { limit: '100', offset: '0', total: '0', StandingsTable: { season, StandingsLists: [] } } });
 
 (async () => {
-  const base = await (await fetch('https://api.jolpi.ca/ergast/f1/2026/races/?limit=100')).json();
+  // Jolpica sometimes answers with an empty body under load: fall back to the live site's copy of the same file.
+  const base = await fetch('https://api.jolpi.ca/ergast/f1/2026/races/?limit=100').then((r) => r.json())
+    .catch(() => fetch('https://sarthak125.github.io/Pit-wall/data/jolpica/2026/races/limit-100.json').then((r) => r.json()));
   const races2027 = base.MRData.RaceTable.Races.map((r) => {
     const o = { ...r, season: '2027', date: nextYear({ date: r.date }).date };
     for (const k of SESSIONS) if (r[k]) o[k] = nextYear(r[k]);
@@ -73,12 +75,20 @@ const emptyStandings = (season) => ({ MRData: { limit: '100', offset: '0', total
     await p.goto(SITE + '#/settings');
     await p.waitForTimeout(5_000);
     const selects = await p.locator('select').evaluateAll((ss) => ss.map((s) => s.options.length));
+    // Next season in the picker (once Jolpica has its calendar but "current" is still the old season): pick it.
+    let nextCalendar = '';
+    if (/\(next\)/.test(picker)) {
+      await p.locator('.topbar select').first().selectOption({ index: 0 });
+      nextCalendar = await visit('#/calendar', 'next-calendar', 6_000);
+      nextCalendar += ' || standings: ' + (await visit('#/standings', 'next-standings', 9_000)) + ' || dashboard: ' + (await visit('#/', 'next-dashboard', 12_000));
+    }
     console.log(`\n=== ${name} (${st.at})`);
     console.log('season picker:', picker);
     console.log('dashboard:', dashboard.slice(0, 420));
     console.log('standings:', standings.slice(0, 200));
     console.log('calendar:', calendar.slice(0, 160));
     console.log('review:', review.slice(0, 200));
+    if (nextCalendar) console.log('next season calendar:', nextCalendar.replace(/(\|\| \w+: .{0,220}).*?(?= \|\||$)/g, '$1'));
     console.log('settings select sizes:', selects.join(','), '| errors:', errors.length ? errors : 'none');
     await ctx.close();
   }

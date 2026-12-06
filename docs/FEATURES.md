@@ -283,7 +283,7 @@ Jolpica can take hours to publish a race, or longer when it is having trouble. U
 
 - **After the final race:** the Dashboard says the season is complete and links to its review. As soon as the next season's calendar is published, it counts down to the opener instead.
 - **Before a new season's first race:** Jolpica moves its "current" season to the new year before any race is run. Until the first race, the standings, results, title chart, last race card, champions banner and season review show the season before, labelled **Final <year> standings** (hover for why), while the Calendar shows the new season. If the new calendar is not out yet, the Dashboard and Calendar say so.
-- **Season picker:** labelled from the data (for example "2027 (current)"), so around New Year it never shows the same season twice.
+- **Season picker:** labelled from the data (for example "2027 (current)"), so around New Year it never shows the same season twice. After the last race of a season, the next one is added at the top (for example "2027 (next)") as soon as Jolpica has its calendar, which can be weeks before Jolpica moves its current season on. Picking it shows that calendar and the countdown to its first race; once it becomes the current season, the picker switches back to "current" by itself.
 
 ### Phone notifications
 

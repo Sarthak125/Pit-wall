@@ -7,6 +7,8 @@ import { openf1 } from '../api/openf1';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { href, useRouteParam, type Route } from '../lib/router';
 import { getSettings, updateSettings, useSettings } from '../lib/settings';
+import { raceStart } from '../lib/format';
+import { useNow } from '../hooks/usePoll';
 import { AccountMenu } from './AccountMenu';
 import { useAccount } from '../lib/account';
 import { CalendarIcon, DashIcon, GearIcon, HelmetIcon, HelpIcon, RefreshIcon, StarIcon, TimerIcon, TrophyIcon } from './Icons';
@@ -52,7 +54,17 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
   const account = useAccount();
   const isAdmin = account.status === 'signed-in' && account.role !== 'user';
   const year = Number(calendar.data?.[0]?.season) || new Date().getFullYear();
-  const seasons = ['current', ...Array.from({ length: 4 }, (_, i) => String(year - 1 - i))];
+  // Once the current season's last race has started, offer next season too as soon as Jolpica has its calendar (it can
+  // have it weeks before it moves "current" on). Same query as the Dashboard's countdown, so no extra request there.
+  const now = useNow(60_000);
+  const lastStart = calendar.data?.length ? raceStart(calendar.data[calendar.data.length - 1])?.getTime() : undefined;
+  const following = useSchedule(String(year + 1), lastStart !== undefined && lastStart < now);
+  const next = following.data?.length ? String(year + 1) : null;
+  const seasons = [...(next ? [next] : []), 'current', ...Array.from({ length: 4 }, (_, i) => String(year - 1 - i))];
+  // Someone who picked next season early follows "current" once Jolpica moves on to it.
+  useEffect(() => {
+    if (calendar.data?.length && season === String(year)) updateSettings({ season: 'current' });
+  }, [calendar.data, season, year]);
 
   return (
     <>
@@ -81,7 +93,7 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
             <select className="select" aria-label="Season" value={season} onChange={(e) => updateSettings({ season: e.target.value })}>
               {seasons.map((s) => (
                 <option key={s} value={s}>
-                  {s === 'current' ? `${year} (current)` : s}
+                  {s === 'current' ? `${year} (current)` : s === next ? `${s} (next)` : s}
                 </option>
               ))}
             </select>
