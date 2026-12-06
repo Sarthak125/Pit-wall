@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lap, Weather } from '../../src/api/openf1';
-import { bestSectors, despike, lapClock, tempChange, tempsFromFeed, tempsFromWeather } from '../../src/lib/sessionExtras';
+import { bestSectors, despike, lapClock, tempChange, tempsFromFeed, tempsFromWeather, topSpeeds } from '../../src/lib/sessionExtras';
 
 const lap = (driver: number, n: number, s: [number | null, number | null, number | null]): Lap =>
   ({ date_start: null, driver_number: driver, lap_number: n, lap_duration: null, duration_sector_1: s[0], duration_sector_2: s[1], duration_sector_3: s[2], is_pit_out_lap: false });
@@ -55,5 +55,24 @@ describe('best sectors', () => {
     expect(lapClock(83.456)).toBe('1:23.456');
     expect(lapClock(28.1)).toBe('28.100');
     expect(lapClock(65.05)).toBe('1:05.050');
+  });
+});
+
+describe('top speeds', () => {
+  const sp = (driver: number, i1: number | null, i2: number | null, st: number | null): Lap =>
+    ({ ...lap(driver, 1, [null, null, null]), i1_speed: i1, i2_speed: i2, st_speed: st });
+  it('ranks each driver\'s highest speed at each point, fastest first, ignoring blanks and zeros', () => {
+    const s = topSpeeds([sp(1, 290, 310, 320), sp(1, 295, 0, 318), sp(4, 292, 312, null), sp(16, null, null, 325)]);
+    expect(s[0]).toEqual([{ driver: 1, time: 295 }, { driver: 4, time: 292 }]);
+    expect(s[1].map((x) => x.driver)).toEqual([4, 1]);
+    expect(s[2]).toEqual([]); // OpenF1 has no finish-line speed
+    expect(s[3]).toEqual([{ driver: 16, time: 325 }, { driver: 1, time: 320 }]);
+  });
+  it('takes the live feed\'s best speeds, including the finish line', () => {
+    const stats = { Lines: { 44: { BestSpeeds: { I1: { Value: '301' }, FL: { Value: '277' }, ST: { Value: '' } } } } };
+    const s = topSpeeds([sp(1, 295, null, 320)], stats);
+    expect(s[0].map((x) => x.driver)).toEqual([44, 1]);
+    expect(s[2]).toEqual([{ driver: 44, time: 277 }]);
+    expect(s[3]).toEqual([{ driver: 1, time: 320 }]);
   });
 });

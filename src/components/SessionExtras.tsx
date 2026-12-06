@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Lap, OF1Driver } from '../api/openf1';
-import { bestSectors, lapClock, tempChange, type SectorTime, type TempPoint } from '../lib/sessionExtras';
+import { bestSectors, lapClock, SPEED_POINTS, tempChange, topSpeeds, type SectorTime, type TempPoint } from '../lib/sessionExtras';
 import { teamColour } from '../lib/teams';
 
 /* ---------- Temperature through the session ---------- */
@@ -85,7 +85,9 @@ export function TempTrend({ points, start, pending = false }: { points: TempPoin
 
 const SHOW = 5;
 
-function SectorList({ title, list, drivers, favNum, all }: { title: string; list: SectorTime[]; drivers: Map<number, OF1Driver>; favNum: number | null; all: boolean }) {
+const timeGap = (t: number, best: number) => `+${(t - best).toFixed(3)}`;
+
+function SectorList({ title, list, drivers, favNum, all, value = lapClock, gap = timeGap }: { title: string; list: SectorTime[]; drivers: Map<number, OF1Driver>; favNum: number | null; all: boolean; value?: (t: number) => string; gap?: (t: number, best: number) => string }) {
   const best = list[0]?.time;
   return (
     <div className="bs-col">
@@ -99,8 +101,8 @@ function SectorList({ title, list, drivers, favNum, all }: { title: string; list
                 <span className="mono muted bs-pos">{i + 1}</span>
                 <span className="team-bar" style={{ background: teamColour(d?.team_name, d?.team_colour) }} />
                 <span className="code">{d?.name_acronym ?? s.driver}</span>
-                <span className={`mono bs-time${i === 0 ? ' bs-best' : ''}`}>{lapClock(s.time)}</span>
-                <span className="mono muted bs-gap">{i === 0 ? '' : `+${(s.time - (best as number)).toFixed(3)}`}</span>
+                <span className={`mono bs-time${i === 0 ? ' bs-best' : ''}`}>{value(s.time)}</span>
+                <span className="mono muted bs-gap">{i === 0 ? '' : gap(s.time, best as number)}</span>
               </li>
             );
           })}
@@ -143,6 +145,41 @@ export function BestSectorsPanel({ laps, feedStats, drivers, favNum }: { laps: L
         </button>
       )}
       <p className="hint" style={{ margin: '8px 0 0' }}>Each driver&apos;s best time in each sector this session. The ideal lap adds up a driver&apos;s three best sectors, set on different laps.</p>
+    </section>
+  );
+}
+
+/* ---------- Top speeds ---------- */
+
+const kmh = (v: number) => `${Math.round(v)} km/h`;
+const speedGap = (v: number, best: number) => `-${Math.round(best - v)}`;
+
+/**
+ * Every driver's highest speed at each of F1's measuring points (the intermediates, the finish line and the speed trap),
+ * fastest first, the top five by default. Points with no readings (OpenF1 has no finish-line speed) are left out.
+ */
+export function TopSpeedsPanel({ laps, feedStats, drivers, favNum }: { laps: Lap[]; feedStats?: unknown; drivers: Map<number, OF1Driver>; favNum: number | null }) {
+  const [all, setAll] = useState(false);
+  const speeds = useMemo(() => topSpeeds(laps, feedStats), [laps, feedStats]);
+  const cols = SPEED_POINTS.map((p, i) => ({ ...p, list: speeds[i] })).filter((c) => c.list.length);
+  if (!cols.length) return null;
+  const longest = Math.max(...cols.map((c) => c.list.length));
+  return (
+    <section className="card tight" aria-labelledby="topspeeds">
+      <div className="card-head">
+        <h2 className="h2" id="topspeeds">Top speeds</h2>
+      </div>
+      <div className="bs-grid">
+        {cols.map((c) => (
+          <SectorList key={c.key} title={c.label} list={c.list} drivers={drivers} favNum={favNum} all={all} value={kmh} gap={speedGap} />
+        ))}
+      </div>
+      {longest > SHOW && (
+        <button type="button" className="btn sm" style={{ marginTop: 10 }} onClick={() => setAll((v) => !v)} aria-expanded={all}>
+          {all ? 'Show top 5' : `Show all ${longest}`}
+        </button>
+      )}
+      <p className="hint" style={{ margin: '8px 0 0' }}>Each driver&apos;s highest speed this session at Formula 1&apos;s measuring points, in km/h. The gap is to the fastest at that point.</p>
     </section>
   );
 }

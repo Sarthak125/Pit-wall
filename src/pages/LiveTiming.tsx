@@ -55,7 +55,7 @@ import { FeedStatus } from '../components/FeedStatus';
 import { feedSession } from '../lib/f1adapter';
 import { getSettings, useSettings } from '../lib/settings';
 import type { Meeting } from '../api/openf1';
-import { BestSectorsPanel, TempTrend } from '../components/SessionExtras';
+import { BestSectorsPanel, TempTrend, TopSpeedsPanel } from '../components/SessionExtras';
 
 export function LiveTiming() {
   const sessions = useLatestSessions();
@@ -363,6 +363,7 @@ export function LiveTiming() {
       </div>
 
       {!upcoming && !hideSpoilers && <BestSectorsPanel laps={t.laps} feedStats={t.feedStats} drivers={t.driversByNumber} favNum={favNum} />}
+      {!upcoming && !hideSpoilers && <TopSpeedsPanel laps={t.laps} feedStats={t.feedStats} drivers={t.driversByNumber} favNum={favNum} />}
 
       {live && isRace && !upcoming && round && (
         <LiveStandings season={String(session.year)} round={Number(round.round)} sprint={isSprint} rows={t.rows} favCode={fav?.code} favTeam={favTeam?.id} />

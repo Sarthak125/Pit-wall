@@ -82,6 +82,12 @@ test('Live Timing: the finished race has gaps, charts, pit stops and strategy', 
   expect([...times].sort((a, b) => a - b)).toEqual(times);
   await sectors.getByRole('button', { name: /Show all \d+/ }).click();
   expect(await s1.count()).toBeGreaterThan(15);
+  // Top speeds: the recorded OpenF1 laps have the intermediates and the speed trap (no finish line), fastest first.
+  const speeds = page.locator('section[aria-labelledby="topspeeds"]');
+  await expect(speeds.locator('.bs-col h3')).toHaveText(['Intermediate 1', 'Intermediate 2', 'Speed trap']);
+  const trap = (await speeds.locator('.bs-col').last().locator('.bs-time').allTextContents()).map((t) => parseInt(t, 10));
+  expect(trap).toHaveLength(5);
+  expect([...trap].sort((a, b) => b - a)).toEqual(trap);
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

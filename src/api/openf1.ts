@@ -152,6 +152,8 @@ export interface Lap {
   segments_sector_1?: (number | null)[] | null;
   segments_sector_2?: (number | null)[] | null;
   segments_sector_3?: (number | null)[] | null;
+  i1_speed?: number | null;
+  i2_speed?: number | null;
   st_speed?: number | null;
 }
 

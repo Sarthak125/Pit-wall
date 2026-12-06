@@ -72,6 +72,10 @@ OpenF1 shares data only with paying supporters from 30 minutes before a session 
 
 - Each driver's best time in sector 1, 2 and 3, ranked across the field with the quickest in purple and the gap to it, and each driver's **ideal lap** (their three best sectors added up, usually set on different laps). The header gives the field's ideal lap from the three quickest sectors and who set them. The top five by default, **Show all** for everyone; your favourite is highlighted. During live sessions Formula 1's feed sends each driver's best sectors directly, so laps from before the page was open count too. Hidden in spoiler-free mode.
 
+**Top speeds** (every session once speeds are in)
+
+- Each driver's highest speed at Formula 1's measuring points: intermediate 1, intermediate 2, the finish line and the speed trap, fastest in purple with the gap in km/h. Same layout as Best sectors: top five by default, **Show all** for everyone, your favourite highlighted. During live sessions the speeds come from Formula 1's feed (all four points, including laps from before the page was open); afterwards from OpenF1's laps, which have no finish-line speed, so that column is left out. Hidden in spoiler-free mode.
+
 **Championship if it ended now** (live races and sprints)
 
 - Drivers' and constructors' standings recalculated from the current order: points before this session plus what each current position would score (25 to 1, or 8 to 1 in a sprint), with places gained or lost in the championship and the gap to the leader. Retired cars score nothing. Shows the top 10 drivers and top 5 teams plus your favourites, and steps aside once the official standings include the session.

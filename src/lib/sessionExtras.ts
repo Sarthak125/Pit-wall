@@ -117,6 +117,38 @@ export function bestSectors(laps: Lap[], feedStats?: any): BestSectors {
   return { sectors, ideal, fieldIdeal };
 }
 
+/* ---------- Top speeds ---------- */
+
+/** Formula 1's speed measuring points: the two intermediates, the finish line and the speed trap. */
+export const SPEED_POINTS = [
+  { key: 'I1', label: 'Intermediate 1', lap: 'i1_speed' },
+  { key: 'I2', label: 'Intermediate 2', lap: 'i2_speed' },
+  { key: 'FL', label: 'Finish line', lap: null },
+  { key: 'ST', label: 'Speed trap', lap: 'st_speed' },
+] as const;
+
+/** A speed is believable between 50 and 400 km/h (0 or blank means the car was not measured). */
+const realSpeed = (v: number | null | undefined): v is number => v != null && v >= 50 && v <= 400;
+
+/**
+ * Every driver's highest speed at each measuring point, fastest first (km/h; `time` holds the speed so the lists share
+ * the best-sector shape). From the laps (OpenF1 has I1, I2 and the speed trap) and Formula 1's feed (TimingStats
+ * BestSpeeds, which also has the finish line and covers laps from before this page was open).
+ */
+export function topSpeeds(laps: Lap[], feedStats?: any): SectorTime[][] {
+  const best = SPEED_POINTS.map(() => new Map<number, number>());
+  const put = (i: number, driver: number, v: number | null | undefined) => {
+    if (realSpeed(v) && v > (best[i].get(driver) ?? 0)) best[i].set(driver, v);
+  };
+  for (const l of laps) SPEED_POINTS.forEach((p, i) => p.lap && put(i, l.driver_number, l[p.lap]));
+  const lines = feedStats?.Lines ?? {};
+  for (const k of Object.keys(lines)) {
+    const driver = Number(k);
+    if (driver) SPEED_POINTS.forEach((p, i) => put(i, driver, num(lines[k]?.BestSpeeds?.[p.key]?.Value)));
+  }
+  return best.map((m) => [...m.entries()].map(([driver, time]) => ({ driver, time })).sort((a, b) => b.time - a.time || a.driver - b.driver));
+}
+
 /** 83.456 as "1:23.456", 28.1 as "28.100". */
 export function lapClock(t: number): string {
   const m = Math.floor(t / 60);
