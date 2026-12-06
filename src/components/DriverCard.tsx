@@ -6,7 +6,7 @@ import { useDriverCards } from '../hooks/useDriverCards';
 import { useDriverStandings } from '../hooks/useSeason';
 import { StarIcon } from './Icons';
 import { turnHint } from '../lib/format';
-import { compareRows, ratingTier, shortRace, STAT_LABELS, statFigure, teamOfWeekend, type CardData, type CardSnapshot } from '../lib/driverCards';
+import { compareRows, ratingTier, pick, shortRace, STAT_LABELS, statFigure, teamOfWeekend, type CardData, type CardSnapshot } from '../lib/driverCards';
 import { driverHref } from '../lib/router';
 import { setFavorite, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
@@ -261,21 +261,6 @@ export function CardHowTo() {
       <p>The big number is an overall rating: points per race 30%, race finish 20%, qualifying 15%, team-mate duel 15%, points finishes 10% and finish rate 10%. The weights are Pit Wall's own choice, not an official measure, so it can differ from the championship order. Photos are freely licensed images from Wikimedia Commons, credited on the back of each card.</p>
     </div>
   );
-}
-
-/**
- * The card set to show: the latest round, or an earlier one when `round` is given. The change arrows compare with the
- * round before it, and the chart stops at the chosen round, so a past card looks the way it did then.
- */
-function pick(snapshots: CardSnapshot[], round: number | null = null) {
-  const at = round == null ? -1 : snapshots.findIndex((s) => s.round === round);
-  const end = at < 0 ? snapshots.length - 1 : at;
-  const upTo = snapshots.slice(0, end + 1);
-  const last = snapshots[end];
-  const prev = end > 0 ? snapshots[end - 1] : null;
-  const trend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]).map((s) => [s.round, s.cards[id].pos]);
-  const ratingTrend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]?.overall != null).map((s) => [s.round, s.cards[id].overall as number]);
-  return { last, prev, trend, ratingTrend };
 }
 
 /** Choose the round the cards are shown after; the latest by default. */

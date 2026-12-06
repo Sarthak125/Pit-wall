@@ -1467,3 +1467,25 @@ html { zoom: 1.1; }
   .topbar .icon-btn { width: 34px; }
   .brand-name { font-size: 17px; }
 }
+
+/* Daily driver game (prototype, #/play) */
+.dg { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 28px; margin-top: 18px; align-items: start; }
+@media (max-width: 720px) { .dg { grid-template-columns: minmax(0, 1fr); } .dg-card { justify-self: center; width: min(100%, 330px); } }
+.dg-mystery { aspect-ratio: 5 / 7; border-radius: 18px; border: 1px solid var(--line-strong); background: repeating-linear-gradient(135deg, var(--inset) 0 14px, var(--raised) 14px 28px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.dg-mystery span { font-family: var(--display); font-size: 120px; font-weight: 700; line-height: 1; color: var(--muted); }
+.dg-mystery small { font-family: var(--display); font-size: 22px; letter-spacing: 2px; color: var(--muted); }
+.dg-clues { margin: 10px 0 18px; padding-left: 22px; display: grid; gap: 8px; }
+.dg-clues li { line-height: 1.45; }
+.dg-clues li.dg-new { font-weight: 600; }
+.dg-form { display: grid; gap: 8px; max-width: 420px; }
+.dg-form select { min-height: 44px; }
+.dg-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+.dg-result { display: grid; gap: 8px; justify-items: start; }
+.dg-verdict { font-size: 18px; font-weight: 600; margin: 0; }
+.dg-tried { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dg-tried li { padding: 4px 10px; border-radius: 6px; background: var(--inset); border: 1px solid var(--line-strong); font-size: 13px; }
+.dg-tried li.dg-right { border-color: var(--green); color: var(--green); }
+.dg-stats { display: flex; gap: 22px; margin: 22px 0 0; }
+.dg-stats div { display: grid; gap: 2px; }
+.dg-stats dt { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.dg-stats dd { margin: 0; font-family: var(--mono, monospace); font-size: 20px; }

@@ -316,3 +316,18 @@ export function teamOfWeekend(snapshots: CardSnapshot[], round: number | null = 
   picks.sort((x, y) => y.rise - x.rise || y.points - x.points || x.card.pos - y.card.pos);
   return { round: now.round, race: now.race, picks: picks.slice(0, 5) };
 }
+
+/**
+ * The card set to show: the latest round, or an earlier one when `round` is given. The change arrows compare with the
+ * round before it, and the chart stops at the chosen round, so a past card looks the way it did then.
+ */
+export function pick(snapshots: CardSnapshot[], round: number | null = null) {
+  const at = round == null ? -1 : snapshots.findIndex((s) => s.round === round);
+  const end = at < 0 ? snapshots.length - 1 : at;
+  const upTo = snapshots.slice(0, end + 1);
+  const last = snapshots[end];
+  const prev = end > 0 ? snapshots[end - 1] : null;
+  const trend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]).map((s) => [s.round, s.cards[id].pos]);
+  const ratingTrend = (id: string): [number, number][] => upTo.filter((s) => s.cards[id]?.overall != null).map((s) => [s.round, s.cards[id].overall as number]);
+  return { last, prev, trend, ratingTrend };
+}

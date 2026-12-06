@@ -25,9 +25,10 @@ const SeasonReview = lazy(() => import('./pages/SeasonReview').then((m) => ({ de
 const Standings = lazy(() => import('./pages/Standings').then((m) => ({ default: m.Standings })));
 const MyDriver = lazy(() => import('./pages/MyDriver').then((m) => ({ default: m.MyDriver })));
 const MyTeam = lazy(() => import('./pages/MyTeam').then((m) => ({ default: m.MyTeam })));
+const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })));
 const RaceResults = lazy(() => import('./pages/RaceResults').then((m) => ({ default: m.RaceResults })));
 
-const TITLES = { dashboard: 'Dashboard', live: 'Live Timing', driver: 'My Driver', team: 'My Team', race: 'Race results', standings: 'Standings', calendar: 'Calendar', drivers: 'Drivers', settings: 'Settings', help: 'How to use', review: 'Season review', admin: 'Admin' };
+const TITLES = { dashboard: 'Dashboard', live: 'Live Timing', driver: 'My Driver', team: 'My Team', race: 'Race results', standings: 'Standings', calendar: 'Calendar', drivers: 'Drivers', settings: 'Settings', help: 'How to use', review: 'Season review', admin: 'Admin', play: 'Games' };
 
 export default function App() {
   const route = useRoute();
@@ -66,6 +67,7 @@ export default function App() {
       {route === 'help' && <Help />}
       {route === 'review' && <SeasonReview />}
       {route === 'admin' && <Admin />}
+      {route === 'play' && <Play />}
       </Suspense>
       <Toasts />
       <UpdateBanner />
