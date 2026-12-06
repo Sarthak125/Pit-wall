@@ -20,6 +20,12 @@ const qualis = [1, 2, 3, 4].map((n) => quali(n, [['ace', 'x', '1'], ['bob', 'x',
 describe('driver cards', () => {
   const snaps = driverCardSnapshots(races, [], qualis);
 
+  it("shows the number raced that season, not the driver's number today", () => {
+    const past = race(1, [['ace', 'ACE', 'x', '1', '25']]);
+    (past.Results![0] as { number: string }).number = '4';
+    expect(driverCardSnapshots([past], [], [])[0].cards.ace.number).toBe('4');
+  });
+
   it('makes one snapshot per round with results', () => {
     expect(snaps.map((s) => s.round)).toEqual([1, 2, 3, 4]);
     expect(snaps[3].race).toBe('Test 4 Grand Prix');

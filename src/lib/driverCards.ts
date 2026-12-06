@@ -133,7 +133,7 @@ export function driverCardSnapshots(
       if (!a) {
         a = {
           driverId: id, code: r.Driver.code ?? r.Driver.familyName.slice(0, 3).toUpperCase(), given: r.Driver.givenName, family: r.Driver.familyName,
-          number: r.Driver.permanentNumber ?? r.number, nationality: r.Driver.nationality ?? '', team: r.Constructor.name, teamId: r.Constructor.constructorId,
+          number: r.number ?? r.Driver.permanentNumber, nationality: r.Driver.nationality ?? '', team: r.Constructor.name, teamId: r.Constructor.constructorId,
           starts: 0, points: 0, wins: 0, podiums: 0, poles: 0, dnfs: 0, classified: 0, inPoints: 0, finishes: [], qualis: [], duelWins: 0, duelRounds: 0,
           form: [], best: null, worst: null, byRound: new Map(),
         };
