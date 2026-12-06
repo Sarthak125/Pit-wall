@@ -992,6 +992,8 @@ html { zoom: 1.1; }
 /* back */
 .dc-back { background: radial-gradient(90% 40% at 80% 0, color-mix(in srgb, var(--tc) 30%, #0B0E13), transparent 70%), linear-gradient(200deg, #151A22, #0A0D12 60%); }
 .dc-bk { position: absolute; inset: 0; z-index: 4; padding: 5.5cqw 6cqw 5cqw; display: flex; flex-direction: column; gap: 3cqw; }
+/* Team backs carry more (car and engine tiles, up to four drivers in a season with reserves), so the rows sit closer. */
+.dc-bk-team { gap: 2.2cqw; }
 .dc-bk h3 { margin: 0; font: 800 9cqw/1 var(--display); text-transform: uppercase; letter-spacing: .02em; }
 .dc-bk h4 { margin: 0 0 1.2cqw; font: 600 3.4cqw/1.2 var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .dc-bk p { margin: 0; font-size: 3.5cqw; line-height: 1.4; color: var(--muted); }

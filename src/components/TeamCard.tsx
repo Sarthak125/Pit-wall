@@ -103,19 +103,16 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {}, car = nu
           </div>
           <div className="dc-face dc-back" style={{ '--tc': colour } as CSSProperties} aria-hidden={!flipped} inert={!flipped}>
             <div className="dc-grain" />
-            <div className="dc-bk">
+            <div className="dc-bk dc-bk-team">
               <h3>{team.name}</h3>
               <BackChart pos={trend} rating={ratingTrend} colour={colour} />
               <div className="dc-tiles">
                 <div className="dc-tile"><b>{team.wins} W · {team.podiums} PD</b><span>Wins and podiums</span></div>
                 <div className="dc-tile"><b>{team.poles} P · {team.dnfs} DNF</b><span>Poles and retirements</span></div>
+                {/* One grid for all four tiles: a second grid's extra gap pushed the longest credit lines off the card. */}
+                {car && <div className="dc-tile"><b>{car.car}</b><span>Car</span></div>}
+                {car && <div className="dc-tile"><b>{car.engine}</b><span>Engine</span></div>}
               </div>
-              {car && (
-                <div className="dc-tiles">
-                  <div className="dc-tile"><b>{car.car}</b><span>Car</span></div>
-                  <div className="dc-tile"><b>{car.engine}</b><span>Engine</span></div>
-                </div>
-              )}
               <div>
                 <h4>Drivers</h4>
                 <div className="dc-duel">

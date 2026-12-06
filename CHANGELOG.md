@@ -26,6 +26,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Dashboard: the Track conditions card no longer says "No weather readings yet" above "Last reading from …". With no reading it names the session it has none for, and the time beside a reading is when it was taken (with the day, once the session is over), not when the page loaded it.
 - Dashboard: once the race has started, the next-race card says "Race day" instead of "Next race", and no longer says "Until lights out".
 - Season picker: on the narrowest phones (340 px and below) it reads "2026 now" and "2027 next", so the year is not cut off.
+- Team cards: the back of a team with more than two drivers in the season (Haas in 2026) no longer cuts off the last line of the credits after the car and engine row was added.
 - Dashboard: during a live session the LIVE banner's space is kept while the live data loads, so the page no longer jumps down when it appears (on a device that has opened Pit Wall before; a first visit still has to wait for the calendar).
 
 ## [1.1.1] - 2026-12-06
