@@ -17,6 +17,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Team cards (Drivers, Teams) and team pages show each team's car and engine for 2026, for example McLaren MCL40 with a Mercedes power unit. They come from formula1.com's team pages, since none of Pit Wall's data sources have them; earlier seasons show neither.
 - Season picker: after the season's last race, the next season shows at the top (for example "2027 (next)") as soon as its calendar is in Pit Wall's race data, without waiting for Jolpica to make it the current season. Picking it shows its calendar and the countdown to its first race.
 - Live Timing: a **Top speeds** panel beside Best sectors, with each driver's highest speed at the two intermediates, the finish line and the speed trap, from Formula 1's live feed during sessions and OpenF1's laps afterwards.
+- Pit Wall's code is now open source under the MIT License (the new `LICENSE` file). The data and the self-hosted fonts keep their own licences, as the README explains.
 
 ### Fixed
 

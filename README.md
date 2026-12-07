@@ -73,4 +73,7 @@ The in-app **How to use** page (the ? button at the top) explains every page, an
 
 ## Licence
 
-The repository does not include a licence file yet. The data shown comes from the sources above, each under its own terms (see [docs/DATA.md](docs/DATA.md)).
+Pit Wall's code is open source under the [MIT License](LICENSE). That covers the code only:
+
+- The data shown comes from the sources above, each under its own terms (see [docs/DATA.md](docs/DATA.md)). Jolpica-F1's and OpenF1's data is under CC BY-NC-SA 4.0, so it may only be used non-commercially.
+- The self-hosted fonts in `public/fonts` keep their own licence, the SIL Open Font License ([OFL.txt](public/fonts/OFL.txt)).
