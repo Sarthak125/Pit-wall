@@ -22,6 +22,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Fixed
 
+- 3D car: after an update, a visitor whose browser still had the older version saved got "could not load" with no way forward. The page now says so and has a **Reload** button that brings in the new version. If the browser's 3D graphics are off, it says that instead.
 - Team colours now match the 2026 values in OpenF1's data. The clearest changes are Williams (deep blue instead of light blue), Cadillac (grey instead of gold) and Audi (a brighter red). Earlier seasons show the same colours.
 - A driver who changed teams and then went back is shown with the team they raced for last. Liam Lawson was shown as a Red Bull driver after returning to Racing Bulls.
 - The top bar stays on one row on smaller laptop screens (about 1160 to 1360 px wide). The Sign in button pushed it onto two, which took space from every page.

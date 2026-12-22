@@ -20,5 +20,7 @@ export function onUpdate(l: Listener): () => void {
 }
 
 export function applyUpdate() {
-  apply();
+  // With no new version waiting there is nothing to switch to, so just load the page again.
+  if (waiting) apply();
+  else window.location.reload();
 }

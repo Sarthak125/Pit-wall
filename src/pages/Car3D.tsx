@@ -9,6 +9,7 @@ import type { CarScene, CarView } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
+import { applyUpdate } from '../lib/update';
 
 const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
@@ -34,7 +35,7 @@ export function Car3D() {
   const host = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'graphics' | 'files' | null>(null);
   const [apart, setApart] = useState(false);
   const [part, setPart] = useState<CarPart | null>(null);
   const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
@@ -50,7 +51,7 @@ export function Car3D() {
       })
       .catch((e: unknown) => {
         console.error('3D car', e);
-        if (!gone) setFailed(true);
+        if (!gone) setFailed(document.createElement('canvas').getContext('webgl2') ? 'files' : 'graphics');
       });
     return () => { gone = true; made?.dispose(); };
   }, []);
@@ -81,7 +82,14 @@ export function Car3D() {
       {standings.error && <ErrorBox error={standings.error} what="the drivers" />}
       <section className="card car3d" aria-label="3D car">
         <div className="car3d-stage" ref={host}>
-          {!car && <p role="status">{failed ? 'The 3D car could not load. Check your connection, or try a browser with 3D graphics (WebGL) turned on.' : 'Loading the car…'}</p>}
+          {!car && (
+            <p role="status">
+              {failed === 'graphics' ? "The car can't be shown because 3D graphics are off in this browser. Restart the browser, or turn on graphics acceleration in its settings."
+                : failed ? 'The car could not load. Pit Wall may have been updated since your last visit, or your connection dropped.' : 'Loading the car…'}
+              {/* After a deploy, a saved older version asks for a file that is gone; only the new version can load the car. */}
+              {failed === 'files' && <button className="btn primary" onClick={applyUpdate}>Reload</button>}
+            </p>
+          )}
         </div>
         <div className="car3d-parts" ref={row} role="group" aria-label="Choose a part">
           {PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}

@@ -1319,6 +1319,22 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test('when the 3D car cannot load, the page says why and offers a way out', async ({ page }) => {
+  await setUp(page);
+  // A saved older version asks for a file the last deploy removed.
+  await page.route(/assets\/carScene-/, (route) => route.fulfill({ status: 404 }));
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-stage')).toContainText('may have been updated', { timeout: 40_000 });
+  await page.unroute(/assets\/carScene-/);
+  await page.locator('.car3d-stage').getByRole('button', { name: 'Reload' }).click();
+  await expect(page.locator('.car3d-stage canvas')).toBeVisible({ timeout: 40_000 });
+  // A browser with its graphics turned off: reloading would not help, so it is not offered.
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await page.reload();
+  await expect(page.locator('.car3d-stage')).toContainText('3D graphics are off', { timeout: 40_000 });
+  await expect(page.locator('.car3d-stage').getByRole('button')).toHaveCount(0);
+});
+
 test('a driver who went back to a team is shown at it, also when standings and results arrive together', async ({ page }) => {
   // Before the race nothing is missing from Jolpica, and with Pit Wall's own copy both finish at the same moment.
   const errors = await setUp(page, new Date('2026-11-20T08:00:00Z'));

@@ -1509,7 +1509,7 @@ html { zoom: 1.1; }
 .car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
 .car3d-stage:active { cursor: grabbing; }
 .car3d-stage canvas { display: block; position: absolute; inset: 0; }
-.car3d-stage p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.car3d-stage p { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
 .car3d-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
 .car3d-bar > div, .car3d-parts { display: flex; flex-wrap: wrap; gap: 8px; }
 .car3d-parts { position: relative; padding: 14px 16px 0; }
