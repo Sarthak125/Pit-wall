@@ -21,7 +21,7 @@ export function CalendarTimeline({ races, results, hidden, now }: BoardProps) {
         const cls = i === ni ? 'next' : w || i < ni || ni < 0 ? 'past' : 'up';
         return (
           <li key={r.round} className={`tl-item ${cls}`} style={w ? ({ '--c': teamColour(w.Constructor.constructorId) } as React.CSSProperties) : undefined}>
-            {i === ni && i > 0 && <div className="tl-today" aria-label="Today"><span>Today · {fmtDayMonth(new Date(now))}</span></div>}
+            {i === ni && i > 0 && <div className="tl-today"><span>Today · {fmtDayMonth(new Date(now))}</span></div>}
             <div className="tl-row">
               <div className="tl-date mono">{start ? fmtDateRange(first ?? start, start) : r.date}</div>
               <div className="tl-dotcol"><i /></div>

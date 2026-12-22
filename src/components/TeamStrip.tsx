@@ -54,7 +54,7 @@ export function TeamStrip({ teams, drivers, races }: { teams: ConstructorStandin
             <span className="mono">Last race {lastPos(d.Driver.code)}</span>
           </div>
         ))}
-        <div className="team-split" aria-label="Share of the team's points">
+        <div className="team-split" role="img" aria-label="Share of the team's points">
           {pair.map((d, i) => (
             <div key={d.Driver.driverId} style={{ width: `${(Number(d.points) / total) * 100}%`, background: shades[i % 2] }} />
           ))}

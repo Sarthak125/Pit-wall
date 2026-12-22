@@ -54,7 +54,7 @@ export function TeamCard({ team, prev, trend, ratingTrend, photos = {}, car = nu
               {team.overall != null ? (
                 <>
                   <div className="dc-ovr">
-                    <b className={TIER[ratingTier(team.overall)]} aria-label={`Overall rating ${team.overall}`}>{team.overall}</b>{move !== 0 && <em className={`dc-ovr-move ${move > 0 ? 'dc-up' : 'dc-down'}`} title={`Overall rating ${move > 0 ? 'up' : 'down'} ${Math.abs(move)} since the previous round`}>{move > 0 ? '▲' : '▼'}{Math.abs(move)}</em>}<span>OVR</span>
+                    <b className={TIER[ratingTier(team.overall)]} role="img" aria-label={`Overall rating ${team.overall}`}>{team.overall}</b>{move !== 0 && <em className={`dc-ovr-move ${move > 0 ? 'dc-up' : 'dc-down'}`} title={`Overall rating ${move > 0 ? 'up' : 'down'} ${Math.abs(move)} since the previous round`}>{move > 0 ? '▲' : '▼'}{Math.abs(move)}</em>}<span>OVR</span>
                   </div>
                   <div className="dc-meta">P{team.pos} · {team.points} pts</div>
                 </>

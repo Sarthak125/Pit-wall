@@ -9,7 +9,7 @@ export function OffseasonNote({ data, what = 'standings' }: { data?: OffseasonTa
   if (!o) return null;
   const detail = `The ${o.upcoming} season has not had a race yet, so this shows the ${o.shown} season. It switches to ${o.upcoming} after the first race.`;
   return (
-    <span className="provisional-pill" title={detail} aria-label={detail}>
+    <span className="provisional-pill" role="note" title={detail} aria-label={detail}>
       {what === 'standings' ? `Final ${o.shown} standings` : `${o.shown} season`}
     </span>
   );

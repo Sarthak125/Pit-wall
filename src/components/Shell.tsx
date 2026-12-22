@@ -80,7 +80,7 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
             <a key={n.route} href={href(n.route)} aria-current={active === n.route ? 'page' : undefined} aria-label={n.route === 'live' && live ? `${n.label}, live now` : n.label}>
               {n.route === 'driver' && <span className="fav-star"><StarIcon filled size={14} /></span>}
               {n.label}
-              {n.route === 'live' && live && <span className={`live-dot on`} aria-label="Session live" />}
+              {n.route === 'live' && live && <span className="live-dot on" />}
             </a>
           ))}
           {isAdmin && (

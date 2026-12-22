@@ -166,7 +166,7 @@ export function DriverCard({ card, prev, trend, ratingTrend = [], photo, special
               {overall != null ? (
                 <>
                   <div className="dc-ovr">
-                    <b className={TIER[ratingTier(overall)]} aria-label={`Overall rating ${overall}`}>{overall}</b>{ovrMove !== 0 && (
+                    <b className={TIER[ratingTier(overall)]} role="img" aria-label={`Overall rating ${overall}`}>{overall}</b>{ovrMove !== 0 && (
                       <em className={`dc-ovr-move ${ovrMove > 0 ? 'dc-up' : 'dc-down'}`} title={`Overall rating ${ovrMove > 0 ? 'up' : 'down'} ${Math.abs(ovrMove)} since the previous round`}>
                         {ovrMove > 0 ? '▲' : '▼'}{Math.abs(ovrMove)}
                       </em>

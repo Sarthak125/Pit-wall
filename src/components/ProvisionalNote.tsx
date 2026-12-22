@@ -19,7 +19,7 @@ export function ProvisionalNote({ data, block = false }: { data?: ProvisionalTag
     );
   }
   return (
-    <span className="provisional-pill" title={detail} aria-label={detail}>
+    <span className="provisional-pill" role="note" title={detail} aria-label={detail}>
       Updated after {name} · F1 timing
     </span>
   );

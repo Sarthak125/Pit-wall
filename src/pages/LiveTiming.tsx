@@ -605,7 +605,7 @@ function TimingTable({ rows, isRace, live, upcoming, fastest, favNum, team, pitL
                         >
                           <b className="mono">P{p.pos}</b>
                           <span className="muted">{p.ahead ? ` · ${p.ahead.code} +${(p.t - p.ahead.g).toFixed(1)}` : ' · lead'}</span>
-                          {p.traffic && <span className="pit-warn" aria-label="traffic"> ⚠</span>}
+                          {p.traffic && <span className="pit-warn" role="img" aria-label="traffic"> ⚠</span>}
                         </span>
                       );
                     })()}

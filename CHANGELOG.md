@@ -21,6 +21,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Fixed
 
+- Accessibility: labels such as "Your team" and the race countdown on the Dashboard, and the overall rating on driver and team cards, were set in a way screen readers may ignore. They are now read out properly.
 - Favourites: choosing a driver or team is an even grid of cards again, with a large photo of the driver (or the team's flag), the team and the championship position. The cards had lost their layout and wrapped unevenly. In spoiler-free mode they are in alphabetical order without positions, and if the standings can't be loaded the page says so.
 - Driver cards: past seasons now show the car number each driver raced with that season. They showed today's number, so 2022 had Lando Norris as #1 and Max Verstappen as #3 instead of #4 and #1.
 - Calendar: the title no longer starts with an empty gap (" Calendar") between seasons, when the new season's calendar is not out yet. The space kept for the year while the page loads (added in 1.1.1) stayed after loading when there was no year to show.

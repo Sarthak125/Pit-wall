@@ -313,7 +313,7 @@ export function Dashboard() {
                       <span style={favTeam?.id === t.Constructor.constructorId ? { fontWeight: 700 } : undefined}>
                         <a className="name-link" style={{ fontWeight: 'inherit', padding: '4px 0' }} href={teamHref(t.Constructor.constructorId)}>{t.Constructor.name}</a>
                         {favTeam?.id === t.Constructor.constructorId && (
-                          <span className="team-flag" style={{ marginLeft: 6, '--team': favTeam.colour } as React.CSSProperties} aria-label="Your team"><FlagIcon filled size={13} /></span>
+                          <span className="team-flag" style={{ marginLeft: 6, '--team': favTeam.colour } as React.CSSProperties} role="img" aria-label="Your team"><FlagIcon filled size={13} /></span>
                         )}
                       </span>
                       <span className="mono">{t.points}</span>
@@ -422,7 +422,7 @@ function NextRace({ race, total }: { race: Race; total: number }) {
           </div>
         </div>
         {msLeft > 0 ? (
-          <div className="countdown" aria-label={`${cd.days} days ${cd.hours} hours ${cd.minutes} minutes until the race`}>
+          <div className="countdown" role="timer" aria-label={`${cd.days} days ${cd.hours} hours ${cd.minutes} minutes until the race`}>
             {[
               [cd.days, 'DAYS'],
               [cd.hours, 'HRS'],

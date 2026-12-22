@@ -38,7 +38,7 @@ export function TrackMap({ sessionKey, driverNumber, laps, colour, live }: { ses
 
   const pts = (outline.data ?? []).filter((p) => p.x !== 0 || p.y !== 0);
   if (!ref) return <div className="empty">The map appears after your driver completes a couple of laps.</div>;
-  if (outline.isLoading) return <div className="skeleton" style={{ height: 220 }} aria-label="Loading map" />;
+  if (outline.isLoading) return <div className="skeleton" style={{ height: 220 }} role="status" aria-label="Loading map" />;
   if (pts.length < 20) return <div className="empty">Not enough position data to draw the circuit yet.</div>;
 
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
