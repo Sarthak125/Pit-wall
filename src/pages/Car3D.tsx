@@ -32,6 +32,7 @@ export function Car3D() {
   const number = raced ?? (results && me?.Driver.permanentNumber) ?? '';
 
   const host = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
   const [failed, setFailed] = useState(false);
   const [apart, setApart] = useState(false);
@@ -55,7 +56,12 @@ export function Car3D() {
   }, []);
   useEffect(() => car?.paint(JSON.parse(paintKey) as CarPaint, number), [car, paintKey, number]);
   useEffect(() => car?.explode(apart), [car, apart]);
-  useEffect(() => car?.select(part), [car, part]);
+  useEffect(() => {
+    car?.select(part);
+    // On a phone the parts are one row: bring the picked one into it (not scrollIntoView, which can move the page too).
+    const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (on) row.current!.scrollTo({ left: on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2 });
+  }, [car, part]);
 
   return (
     <>
@@ -77,8 +83,11 @@ export function Car3D() {
         <div className="car3d-stage" ref={host}>
           {!car && <p role="status">{failed ? 'The 3D car could not load. Check your connection, or try a browser with 3D graphics (WebGL) turned on.' : 'Loading the car…'}</p>}
         </div>
+        <div className="car3d-parts" ref={row} role="group" aria-label="Choose a part">
+          {PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
+        </div>
         <div role="status" className="car3d-text">
-          {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></> : <p className="muted">Tap a part, or pick one below, to see it on its own and read what it does.</p>}
+          {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></> : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
         </div>
         <div className="car3d-bar">
           <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => setApart(!apart)}>{apart ? 'Put it together' : 'Pull it apart'}</button>
@@ -87,11 +96,6 @@ export function Car3D() {
           </div>
         </div>
         <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own design, not the team's real car.</p>
-      </section>
-      <section className="card" aria-label="Car parts">
-        <div className="car3d-parts" role="group" aria-label="Choose a part">
-          {PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
-        </div>
       </section>
       <Footer />
     </>

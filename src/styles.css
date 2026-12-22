@@ -1498,15 +1498,35 @@ html { zoom: 1.1; }
 .car3d-head h1 { margin: 0; }
 .car3d-head p { margin: 6px 0 0; }
 .car3d { padding: 0; overflow: hidden; }
-.car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: 60vh; background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
+.car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
 .car3d-stage:active { cursor: grabbing; }
 .car3d-stage canvas { display: block; position: absolute; inset: 0; }
 .car3d-stage p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
 .car3d-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
 .car3d-bar > div, .car3d-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.car3d-parts { position: relative; padding: 14px 16px 0; }
 .car3d-note { margin: 0; padding: 10px 16px 14px; font-size: 13px; }
 .car3d .tab, .car3d-parts .tab { min-height: 44px; }
 .car3d-parts .tab[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
 .car3d-text { min-height: 104px; padding: 14px 16px 0; }
 .car3d-text h2 { margin: 0 0 6px; }
 .car3d-text p { margin: 0; max-width: 65ch; line-height: 1.6; }
+/* On phones the car, the parts and their text fit on one screen: the parts are one row to swipe. */
+@media (max-width: 599px), (max-height: 500px) {
+  .car3d-parts { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .car3d-parts .tab { flex: none; }
+}
+@media (max-width: 599px) {
+  .car3d-head { align-items: center; gap: 4px 12px; }
+  .car3d-head > div { display: contents; }
+  .car3d-head h1 { width: 100%; }
+  .car3d-head p { flex: 1; margin: 0; }
+  .car3d-head .field-label { display: none; }
+  .car3d-stage { max-height: max(180px, 100svh - 455px); }
+  .car3d-text { min-height: 164px; }
+}
+/* A phone held sideways: the car on the left, the rest beside it. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .car3d { display: grid; grid-template: repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); }
+  .car3d-stage { grid-row: 1 / -1; height: calc(100svh - 150px); max-height: none; }
+}

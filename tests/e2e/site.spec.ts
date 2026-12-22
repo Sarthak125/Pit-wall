@@ -1304,6 +1304,12 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   await expect(page.locator('.car3d-stage canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Battery' }).click();
   await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
+  // Picking a part, even the last in the row, keeps the car and the text on the screen, clear of the phone's bottom menu.
+  await page.getByRole('button', { name: 'Rear wing' }).click();
+  await expect(page.locator('.car3d-stage')).toBeInViewport({ ratio: 0.95 });
+  const nav = await page.locator('.bottomnav').boundingBox();
+  const text = (await page.locator('.car3d-text p').boundingBox())!;
+  expect(text.y + text.height).toBeLessThanOrEqual(nav?.y ?? page.viewportSize()!.height);
   await page.getByLabel('Driver', { exact: true }).selectOption('VER');
   await expect(page.getByRole('heading', { name: "Verstappen's car in 3D" })).toBeVisible();
   // Lawson went from Racing Bulls to Red Bull and back.
