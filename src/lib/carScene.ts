@@ -76,7 +76,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
 
   // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
   const painted: { material: MeshStandardMaterial; as: Shade }[] = [];
-  const look = { uMain: { value: new Color() }, uBody: { value: new Color() }, uStripe: { value: new Color() }, uAccent: { value: new Color() }, uExtra: { value: new Color() }, uPattern: { value: 0 }, uLift: { value: false } };
+  const look = { uMain: { value: new Color() }, uBody: { value: new Color() }, uStripe: { value: new Color() }, uAccent: { value: new Color() }, uExtra: { value: new Color() }, uLift: { value: false } };
   gltf.scene.updateMatrixWorld(true);
   const numberCanvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
   const numberTexture = new CanvasTexture(numberCanvas);
@@ -97,6 +97,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       if (as) {
         material = material.clone();
         material.metalness = 0;
+        material.defines = { ...material.defines, uPattern: 0 };
         painted.push({ material, as });
         const place = SHELL[object.name];
         if (place !== undefined) {
@@ -238,13 +239,18 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   return {
     paint(paint, number) {
       const c = new Color(paint.main);
-      for (const p of painted) p.material.color.set(paint[p.as]);
+      const uPattern = PATTERNS.indexOf(paint.pattern);
+      for (const { material, as } of painted) {
+        material.color.set(paint[as]);
+        if (material.defines!.uPattern === uPattern) continue;
+        material.defines!.uPattern = uPattern;
+        material.needsUpdate = true;
+      }
       look.uMain.value.set(paint.main);
       look.uBody.value.set(paint.body);
       look.uStripe.value.set(paint.stripe);
       look.uAccent.value.set(paint.accent);
       look.uExtra.value.set(paint.extra);
-      look.uPattern.value = PATTERNS.indexOf(paint.pattern);
       const g = numberCanvas.getContext('2d')!;
       g.clearRect(0, 0, 256, 256);
       g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';

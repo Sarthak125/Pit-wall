@@ -7,12 +7,13 @@ export const PATTERNS = ['plain', 'segments', 'cap', 'blaze', 'slats', 'dots', '
 export type Pattern = (typeof PATTERNS)[number];
 
 /**
+ * `uPattern` is a constant set per team (carScene.ts), so a phone runs only that team's pattern and not all eleven.
  * `uKind` is the surface: 0 lower half, 1 top, 2 the thin line between them. `uPart`: 0 nose and cockpit, 1 engine cover,
  * 2 sidepods, 3 wings and halo. In `p`, x runs from the tail (-2) to the nose (2.8), y is up, z is across (left below 0).
  */
 export const PATTERN_GLSL = /* glsl */ `
 uniform vec3 uMain, uBody, uStripe, uAccent, uExtra;
-uniform int uPattern, uKind, uPart;
+uniform int uKind, uPart;
 uniform bool uLift;
 varying vec3 vCar;
 float hash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
