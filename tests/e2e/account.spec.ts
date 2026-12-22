@@ -415,6 +415,14 @@ test('the super admin removes a normal user only after confirming', async ({ pag
   expect(errors).toEqual([]);
 });
 
+/** On a laptop this wide the top bar does not wrap to a second row. */
+async function oneRow(page: Page, width: number) {
+  const was = page.viewportSize()!;
+  await page.setViewportSize({ width, height: was.height });
+  expect((await page.locator('.topbar').boundingBox())!.height).toBeLessThan(80);
+  await page.setViewportSize(was);
+}
+
 test('the top bar shows Sign in, then your account badge with a menu; admins also get an Admin tab', async ({ page }, info) => {
   const errors = await setUp(page, { signedIn: true });
   await fakeSupabase(page, null, 'admin', [member(0, 'super_admin'), { ...member(1, 'admin'), email: 'fan@example.com' }]);
@@ -425,6 +433,7 @@ test('the top bar shows Sign in, then your account badge with a menu; admins als
   if (info.project.name === 'laptop') {
     await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toBeVisible();
     await expect(page.locator('.topbar').getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+    await oneRow(page, 1280);
   } else {
     // On a phone the badge takes the Settings button's place; Settings is in its panel.
     await expect(page.locator('.topbar').getByRole('link', { name: 'Settings', exact: true })).toBeHidden();
@@ -450,6 +459,7 @@ test('the top bar shows Sign in, then your account badge with a menu; admins als
   if (info.project.name === 'laptop') {
     await expect(page.locator('.topbar').getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect(page.locator('.topnav').getByRole('link', { name: 'Admin' })).toHaveCount(0);
+    await oneRow(page, 1180);
   }
   expect(errors).toEqual([]);
 });

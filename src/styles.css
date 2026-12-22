@@ -181,6 +181,14 @@ button, select, input { font: inherit; color: inherit; }
 .icon-btn { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: var(--card); border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; }
 .icon-btn:hover { border-color: var(--hover-line); }
 .updated { color: var(--muted); font-size: 12px; }
+/* Smaller laptops: tighter, so the bar stays on one row (with Sign in, or an admin's extra tab) from about 1160 px. */
+@media (min-width: 960px) and (max-width: 1419px) {
+  .topbar { gap: 12px; }
+  .topnav { gap: 0; }
+  .topnav a { padding: 0 9px; }
+  .topbar-tools { gap: 6px; }
+  .topbar .field-label { display: none; }
+}
 
 /* Layout */
 .main { max-width: 1400px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
