@@ -155,7 +155,7 @@ export function Help() {
             demo={
               <span className="help-swatches" aria-hidden="true">
                 {(['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET'] as const).map((k) => (
-                  <i key={k} style={{ background: TYRE[k].colour, color: k === 'MEDIUM' || k === 'HARD' ? '#111' : '#fff' }}>{TYRE[k].letter}</i>
+                  <i key={k} style={{ background: TYRE[k].colour, color: '#111' }}>{TYRE[k].letter}</i>
                 ))}
               </span>
             }

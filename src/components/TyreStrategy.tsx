@@ -68,13 +68,13 @@ export function TyreStrategy({ stints, drivers, totalLaps, currentLap, favNum }:
                     <button
                       key={s.stint_number}
                       className={`strategy-stint${isUsed ? ' used' : ''}`}
-                      style={{ left: pct(start), width: `calc(${(laps / lastLap) * 100}% - 2px)`, background: t.colour, color: s.compound?.toUpperCase() === 'HARD' || s.compound?.toUpperCase() === 'MEDIUM' ? '#111' : '#fff' }}
+                      style={{ left: pct(start), width: `calc(${(laps / lastLap) * 100}% - 2px)`, background: t.colour }}
                       aria-label={`${d.code}: ${t.name}, laps ${start} to ${end}${isUsed ? `, used set (${s.tyre_age_at_start} laps old)` : ', new set'}`}
                       onMouseEnter={() => setTip({ n: d.num, s })}
                       onFocus={() => setTip({ n: d.num, s })}
                       onClick={() => setTip({ n: d.num, s })}
                     >
-                      {laps >= 4 ? `${t.letter} ${laps}` : ''}
+                      {laps >= 4 && <span>{t.letter} {laps}</span>}
                     </button>
                   );
                 })}

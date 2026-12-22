@@ -699,6 +699,9 @@ html { zoom: 1.1; }
 .strategy-code i { width: 3px; height: 14px; border-radius: 2px; display: inline-block; }
 .strategy-track { position: relative; height: 20px; background: var(--inset); border-radius: 4px; }
 .strategy-stint { position: absolute; top: 2px; bottom: 2px; border: 0; border-radius: 3px; padding: 0 4px; font-family: var(--mono); font-size: 10px; font-weight: 700; text-align: left; overflow: hidden; white-space: nowrap; cursor: pointer; }
+/* Dark text is readable on every tyre colour, and the plain patch keeps a used set's stripes out from behind it. */
+.strategy-stint { color: #111; }
+.strategy-stint span { background-color: inherit; border-radius: 2px; margin: 0 -2px; padding: 0 2px; }
 .strategy-stint.used { background-image: repeating-linear-gradient(135deg, rgba(0,0,0,0.28) 0 3px, transparent 3px 7px) !important; }
 .strategy-stint:hover, .strategy-stint:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 .strategy-row.axis .strategy-track { background: transparent; height: 16px; }
