@@ -4,6 +4,9 @@ every current car shares (halo, flat floor, two-element wings) and copies no tea
 
   Blender -b --factory-startup -P scripts/car3d/build_car.py -- <output folder> [--colour E10600] [--glb] [--shots a,b]
 
+The site's copy (src/assets/car.glb) is <output folder>/car.glb from --glb, shrunk with:
+  npx @gltf-transform/cli@4.5.1 meshopt car.glb src/assets/car.glb --level high
+
 Metres; +X is the front of the car, +Y its left, Z up. Every part is one named object, so the site can move, tint and
 label each one. Material "team" is the only one tinted per team.
 """
@@ -323,7 +326,7 @@ def driver():
 
 
 def halo():
-    hoop = tube([(0.90, 0, 0.880), (0.80, 0.150, 0.893), (0.58, 0.245, 0.893), (0.28, 0.285, 0.870), (0.02, 0.280, 0.800), (-0.14, 0.262, 0.700)], 0.026, 'carbon')
+    hoop = tube([(0.90, 0, 0.880), (0.80, 0.150, 0.893), (0.58, 0.245, 0.893), (0.28, 0.285, 0.870), (0.02, 0.280, 0.800), (-0.16, 0.262, 0.690), (-0.29, 0.235, 0.555)], 0.026, 'carbon')
     other = mirror(hoop)
     pillar = tube([(0.900, 0, 0.885), (0.955, 0, 0.800), (1.040, 0, 0.660)], 0.021, 'carbon')
     return part('halo', hoop, other, pillar)
@@ -370,7 +373,8 @@ def floor():
     ramp_f += [(0, 2, 3, 1), (4 * n, 4 * n + 1, 4 * n + 3, 4 * n + 2)]
     bits = [base, plank, mesh(ramp_v, ramp_f, ['carbon'])]
     for y in (-0.485, -0.29, -0.11, 0.11, 0.29, 0.485):
-        bits.append(plate([(-1.55, 0.045), (-2.24, 0.075), (-2.24, 0.292), (-1.95, 0.165), (-1.75, 0.095)], 'y', y, 0.008, 'carbon', 0))
+        low = 0.12 if abs(y) > 0.4 else 0.19  # the outer two close the sides, the rest only divide the air
+        bits.append(plate([(-1.55, 0.045), (-1.85, 0.055), (-2.24, low), (-2.24, 0.292), (-1.95, 0.165), (-1.75, 0.095)], 'y', y, 0.008, 'carbon', 0))
     for s in (1, -1):  # upright boards ahead of the sidepods and a raised floor edge
         for k, (x, y) in enumerate(((0.98, 0.40), (0.93, 0.50), (0.88, 0.60))):
             bits.append(plate(rounded([(x + 0.16, 0.07), (x + 0.10, 0.27 - 0.03 * k), (x - 0.20, 0.30 - 0.04 * k), (x - 0.24, 0.07)], 0.04), 'y', s * y, 0.009, 'team' if k == 2 else 'carbon'))
@@ -469,8 +473,27 @@ EXPLODE = {
 }
 
 
+def number_panel():
+    """A clear patch lying on the nose, with its own UVs: the site draws the driver's number on it."""
+    w, h, n = 0.24, 0.24, 16
+    verts = [(1.95 - h * (r / n - 0.5), w * (c / n - 0.5), 0.9) for r in range(n + 1) for c in range(n + 1)]
+    faces = [(r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c + 1, (r + 1) * (n + 1) + c) for r in range(n) for c in range(n)]
+    me = bpy.data.meshes.new('number_panel')
+    me.from_pydata(verts, [], faces)
+    uv = me.uv_layers.new(name='UVMap')
+    for lp in me.loops:
+        x, y, _ = verts[lp.vertex_index]
+        uv.data[lp.index].uv = (y / w + 0.5, (1.95 - x) / h + 0.5)
+    me.materials.append(material('number', 'FFFFFF', 0.5))
+    ob = bpy.data.objects.new('number_panel', me)
+    scene.collection.objects.link(ob)
+    modify(ob, 'SHRINKWRAP', target=PARTS['nose'], wrap_method='PROJECT', use_project_z=True, use_negative_direction=True, use_positive_direction=False, offset=0.003)
+    ob['explode'] = EXPLODE['nose']
+    return ob
+
+
 def number(text):
-    """A sample number on the nose. The site draws the real one, so it is never part of the exported model."""
+    """A sample number for the pictures only. The site draws the real one on number_panel."""
     cu = bpy.data.curves.new('num', 'FONT')
     cu.body, cu.size, cu.align_x, cu.align_y = text, 0.27, 'CENTER', 'CENTER'
     font = opt('--font', '')
@@ -545,10 +568,14 @@ for name, ob in PARTS.items():
     print(f'PART {name:13} {len(ob.data.polygons):6} faces  x {d[1][0]:.2f}..{d[0][0]:.2f}  y {d[1][1]:.2f}..{d[0][1]:.2f}  z {d[1][2]:.2f}..{d[0][2]:.2f}')
 
 if '--glb' in argv:
+    panel = number_panel()
     bpy.ops.object.select_all(action='DESELECT')
-    for ob in PARTS.values():
+    panel.select_set(True)
+    for name, ob in PARTS.items():
+        ob['explode'] = EXPLODE[name]  # read by the site, still in Blender's axes
         ob.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'car.glb'), export_format='GLB', use_selection=True, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'car.glb'), export_format='GLB', use_selection=True, export_apply=True, export_extras=True)
+    bpy.data.objects.remove(panel)
 
 if SHOTS != ['none']:
     num = number(opt('--number', '26'))

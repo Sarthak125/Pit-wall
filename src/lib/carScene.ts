@@ -1,0 +1,243 @@
+/**
+ * The 3D car. The only file that uses three.js, and pages/Car3D.tsx loads it on demand, so nobody else downloads it.
+ * The model is Pit Wall's own design, built by scripts/car3d/build_car.py.
+ */
+import {
+  CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
+  PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import carUrl from '../assets/car.glb?url';
+import type { CarPart } from './carParts';
+
+export type CarView = 'front' | 'side' | 'rear' | 'top';
+
+export interface CarScene {
+  paint: (colour: string, number: string) => void;
+  explode: (on: boolean) => void;
+  select: (part: CarPart | null) => void;
+  view: (v: CarView) => void;
+  dispose: () => void;
+}
+
+const VIEWS: Record<CarView, Vector3> = {
+  front: new Vector3(6.6, 2.4, -4.6).normalize(),
+  side: new Vector3(0, 0.9, -8).normalize(),
+  rear: new Vector3(-6.4, 2.6, -4.6).normalize(),
+  top: new Vector3(0, 8, -0.01).normalize(),
+};
+const CENTRE = new Vector3(0.1, 0.4, 0);
+
+/** The site's name for a model object: the four wheels are one part, and the number belongs to the nose. */
+const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o) as CarPart;
+
+export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void): Promise<CarScene> {
+  const [gltf] = await Promise.all([
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(carUrl),
+    document.fonts.load('800 100px "Barlow Condensed"', '0123456789').catch(() => []),
+  ]);
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true });
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const canvas = renderer.domElement;
+  canvas.setAttribute('aria-hidden', 'true');
+  host.append(canvas);
+
+  const scene = new Scene();
+  const pmrem = new PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const env = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = env.texture;
+  scene.environmentIntensity = 0.5;
+  const key = new DirectionalLight('#ffffff', 2.2);
+  key.position.set(4, 7, -5);
+  const rim = new DirectionalLight('#dfe8ff', 1.6);
+  rim.position.set(-6, 4, 6);
+  scene.add(key, rim, gltf.scene);
+
+  // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
+  const team: MeshStandardMaterial[] = [];
+  const numberCanvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+  const numberTexture = new CanvasTexture(numberCanvas);
+  numberTexture.colorSpace = SRGBColorSpace;
+  numberTexture.flipY = false;
+  numberTexture.anisotropy = 4;
+  const ghost = new MeshBasicMaterial({ color: '#8b96a5', transparent: true, opacity: 0.07, depthWrite: false });
+  const materials = new Set<Material>([ghost]);
+  // Black parts would vanish against the dark page when shown on their own, so they turn grey then.
+  const lit = new Map<Material, Material>();
+  const parts = gltf.scene.children.map((object) => {
+    const [x, y, z] = object.userData.explode as [number, number, number];
+    const meshes: { mesh: Mesh; material: Material }[] = [];
+    object.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const material = o.material as MeshStandardMaterial;
+      materials.add(material);
+      if (material.name === 'team' && !team.includes(material)) team.push(material);
+      // Bare carbon mirrors the bright studio and turns silver without this.
+      if (material.name === 'carbon') Object.assign(material, { color: new Color('#101216'), roughness: 0.62, clearcoat: 0 });
+      if (material.name === 'number') Object.assign(material, { map: numberTexture, transparent: true, depthWrite: false });
+      if (!lit.has(material) && material.name !== 'team' && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
+        const m = material.clone();
+        m.color.lerp(new Color('#8f9cae'), material.name === 'rubber' ? 0.25 : 0.7);
+        lit.set(material, m);
+        materials.add(m);
+      }
+      meshes.push({ mesh: o, material });
+    });
+    // Blender's axes (Z up) to three's (Y up).
+    return { object, name: partOf(object.name), home: object.position.clone(), away: new Vector3(x, z, -y), meshes };
+  });
+
+  // A soft shadow under the car.
+  const blob = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
+  const b2 = blob.getContext('2d')!;
+  b2.scale(1, 0.5);
+  const fade = b2.createRadialGradient(128, 128, 20, 128, 128, 128);
+  fade.addColorStop(0, 'rgba(0,0,0,0.75)');
+  fade.addColorStop(1, 'rgba(0,0,0,0)');
+  b2.fillStyle = fade;
+  b2.fillRect(0, 0, 256, 256);
+  const shadowTexture = new CanvasTexture(blob);
+  const shadowMaterial = new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false });
+  materials.add(shadowMaterial);
+  const shadow = new Mesh(new PlaneGeometry(7.6, 3.6), shadowMaterial);
+  shadow.rotation.x = -Math.PI / 2;
+  scene.add(new Group().add(shadow));
+
+  const camera = new PerspectiveCamera(30, 1, 0.1, 60);
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.copy(CENTRE);
+  controls.enablePan = false;
+  controls.enableDamping = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04;
+  // A finger moving up or down scrolls the page; sideways turns the car.
+  canvas.style.touchAction = 'pan-y';
+  // The mouse wheel scrolls the page too. Only a pinch (which browsers send as ctrl + wheel) zooms.
+  const wheel = (e: WheelEvent) => { if (!e.ctrlKey) e.stopPropagation(); };
+  host.addEventListener('wheel', wheel, { capture: true, passive: true });
+
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let apart = 0;
+  let apartTo = 0;
+  let turnTo: Vector3 | null = null;
+  let frame = 0;
+  let last = 0;
+  const invalidate = () => { frame ||= requestAnimationFrame(draw); };
+
+  /** How far back the camera must be for the whole car to fit, on narrow screens too. */
+  const reach = (t: number) => (7.6 + 2.4 * t) * Math.max(1, 1.5 / camera.aspect);
+
+  function draw(now: number) {
+    frame = 0;
+    const step = calm.matches ? 1 : Math.min(1, (last ? now - last : 16) / 180);
+    last = now;
+    if (apart !== apartTo) {
+      const before = reach(apart);
+      apart = Math.abs(apartTo - apart) < 0.002 ? apartTo : apart + (apartTo - apart) * step;
+      camera.position.sub(CENTRE).multiplyScalar(reach(apart) / before).add(CENTRE);
+      place();
+    }
+    if (turnTo) {
+      const offset = camera.position.clone().sub(CENTRE);
+      const to = turnTo.clone().multiplyScalar(reach(apart));
+      const length = offset.length() + (to.length() - offset.length()) * step;
+      offset.lerp(to, step);
+      // Opposite views would swing through the car: go around its side instead.
+      if (offset.length() < 0.35 * length) offset.z -= length;
+      offset.setLength(length);
+      if (offset.distanceTo(to) < 0.03) { offset.copy(to); turnTo = null; }
+      camera.position.copy(CENTRE).add(offset);
+    }
+    const moving = controls.update();
+    renderer.render(scene, camera);
+    if (moving || turnTo || apart !== apartTo) invalidate();
+    else last = 0;
+  }
+
+  function place() {
+    for (const p of parts) p.object.position.copy(p.home).addScaledVector(p.away, apart);
+    shadow.position.y = 0.005 - 0.6 * apart;
+  }
+
+  const setLimits = () => {
+    controls.minDistance = 4;
+    controls.maxDistance = reach(1) * 1.1;
+  };
+  const resize = () => {
+    const { clientWidth: w, clientHeight: h } = host;
+    if (!w || !h) return;
+    const before = reach(apart);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    camera.position.sub(CENTRE).multiplyScalar(reach(apart) / before).add(CENTRE);
+    setLimits();
+    renderer.setSize(w, h);
+    invalidate();
+  };
+  camera.position.copy(VIEWS.front).multiplyScalar(reach(0)).add(CENTRE);
+  resize();
+  place();
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  controls.addEventListener('change', invalidate);
+  controls.addEventListener('start', () => { turnTo = null; invalidate(); });
+
+  // A tap picks a part; a drag does not.
+  let down: { x: number; y: number } | null = null;
+  const press = (e: PointerEvent) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; };
+  const release = (e: PointerEvent) => {
+    if (!down || !e.isPrimary || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+    const r = canvas.getBoundingClientRect();
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    let hit: Object3D | null = ray.intersectObjects(parts.map((p) => p.object))[0]?.object ?? null;
+    while (hit && hit.parent !== gltf.scene) hit = hit.parent;
+    onPick(hit ? partOf(hit.name) : null);
+  };
+  canvas.addEventListener('pointerdown', press);
+  canvas.addEventListener('pointerup', release);
+
+  return {
+    paint(colour, number) {
+      const c = new Color(colour);
+      for (const m of team) m.color.copy(c);
+      const g = numberCanvas.getContext('2d')!;
+      g.clearRect(0, 0, 256, 256);
+      g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      // Dark digits on light paint, white on the rest (colour channels are linear here, so this is luminance).
+      g.fillStyle = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.3 ? '#0b0d10' : '#ffffff';
+      g.fillText(number, 128, 140, 250);
+      numberTexture.needsUpdate = true;
+      invalidate();
+    },
+    explode(on) { apartTo = on ? 1 : 0; invalidate(); },
+    select(part) {
+      for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
+      invalidate();
+    },
+    view(v) { turnTo = VIEWS[v]; invalidate(); },
+    dispose() {
+      cancelAnimationFrame(frame);
+      frame = -1;
+      observer.disconnect();
+      controls.dispose();
+      host.removeEventListener('wheel', wheel, { capture: true });
+      for (const p of parts) for (const m of p.meshes) m.mesh.geometry.dispose();
+      shadow.geometry.dispose();
+      for (const m of materials) m.dispose();
+      numberTexture.dispose();
+      shadowTexture.dispose();
+      env.dispose();
+      renderer.dispose();
+      canvas.remove();
+    },
+  };
+}

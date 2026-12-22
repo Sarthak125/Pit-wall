@@ -1294,3 +1294,18 @@ for (const theme of ['dark', 'light']) {
     }
   });
 }
+
+test('the 3D car loads, comes apart and explains its parts', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.goto('#/car/HAM');
+  await expect(page.getByRole('heading', { name: "Hamilton's car in 3D" })).toBeVisible({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Pull it apart' }).click({ timeout: 40_000 });
+  await expect(page.getByRole('button', { name: 'Put it together' })).toBeVisible();
+  await expect(page.locator('.car3d-stage canvas')).toBeVisible();
+  await page.getByRole('button', { name: 'Battery' }).click();
+  await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
+  await page.getByLabel('Driver', { exact: true }).selectOption('VER');
+  await expect(page.getByRole('heading', { name: "Verstappen's car in 3D" })).toBeVisible();
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});

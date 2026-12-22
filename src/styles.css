@@ -1489,3 +1489,21 @@ html { zoom: 1.1; }
 @media (min-width: 700px) { .pick-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .pick-grid.pick-teams { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .pick-face.team-flag { aspect-ratio: 5 / 2; } .pick-name { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .pick-card { transition: none; } .pick-card:hover, .pick-card:focus-visible { transform: none; } }
+
+/* 3D car page */
+.car3d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.car3d-head h1 { margin: 0; }
+.car3d-head p { margin: 6px 0 0; }
+.car3d { padding: 0; overflow: hidden; }
+.car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: 60vh; background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
+.car3d-stage:active { cursor: grabbing; }
+.car3d-stage canvas { display: block; position: absolute; inset: 0; }
+.car3d-stage p { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.car3d-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 14px 16px 0; }
+.car3d-bar > div, .car3d-parts { display: flex; flex-wrap: wrap; gap: 8px; }
+.car3d-note { margin: 0; padding: 10px 16px 14px; font-size: 13px; }
+.car3d .tab, .car3d-parts .tab { min-height: 44px; }
+.car3d-parts .tab[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.car3d-text { min-height: 104px; padding: 14px 16px 0; }
+.car3d-text h2 { margin: 0 0 6px; }
+.car3d-text p { margin: 0; max-width: 65ch; line-height: 1.6; }

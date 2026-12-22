@@ -15,7 +15,7 @@ import { useNow } from '../hooks/usePoll';
 import { useDriverStandings, useLatestSessions, useResults, useSchedule } from '../hooks/useSeason';
 import { headToHead, pointsAvailable, roundRows, seasonStats, type RoundRow } from '../lib/driverStats';
 import { fmtLap, raceStart } from '../lib/format';
-import { href, raceHref, useRouteParam } from '../lib/router';
+import { carHref, href, raceHref, useRouteParam } from '../lib/router';
 import { niceName } from '../lib/format';
 import { setFavorite, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
@@ -150,6 +150,7 @@ function Profile({ code, name: givenName, season, isFav }: { code: string; name:
             {team?.name ?? of1?.team_name}
             {me?.Driver.nationality ? ` · ${me.Driver.nationality}` : ''}
           </div>
+          {me && <a className="link" href={carHref(code)} style={{ display: 'inline-block', marginTop: 8 }}>See the car in 3D →</a>}
         </div>
         {me && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>

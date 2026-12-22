@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
 /** Hash routes, so the app works on any static host without server rewrites. */
-export type Route = 'dashboard' | 'live' | 'driver' | 'team' | 'race' | 'standings' | 'calendar' | 'drivers' | 'settings' | 'help' | 'review' | 'admin';
+export type Route = 'dashboard' | 'live' | 'driver' | 'car' | 'team' | 'race' | 'standings' | 'calendar' | 'drivers' | 'settings' | 'help' | 'review' | 'admin';
 
-const ROUTES: Route[] = ['dashboard', 'live', 'driver', 'team', 'race', 'standings', 'calendar', 'drivers', 'settings', 'help', 'review', 'admin'];
+const ROUTES: Route[] = ['dashboard', 'live', 'driver', 'car', 'team', 'race', 'standings', 'calendar', 'drivers', 'settings', 'help', 'review', 'admin'];
 
 const parts = () => window.location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
 
@@ -13,12 +13,12 @@ function read(): Route {
 }
 
 /**
- * Second part of the hash: a driver code in #/driver/VER, a team id in
+ * Second part of the hash: a driver code in #/driver/VER and #/car/VER, a team id in
  * #/team/red_bull. Empty when absent or malformed.
  */
 function readParam(): string {
   const [route, p = ''] = parts();
-  if (route === 'driver') return /^[A-Za-z]{3}$/.test(p) ? p.toUpperCase() : '';
+  if (route === 'driver' || route === 'car') return /^[A-Za-z]{3}$/.test(p) ? p.toUpperCase() : '';
   if (route === 'team') return /^[a-z0-9_]{2,40}$/.test(p) ? p : '';
   if (route === 'race') {
     // #/race/20 (season picker) or #/race/2024/20 (a specific season).
@@ -44,6 +44,9 @@ export function useRouteParam(): string {
 
 /** Link to any driver's stats page by their three-letter code. */
 export const driverHref = (code: string) => `#/driver/${code}`;
+
+/** Link to a driver's car in 3D. */
+export const carHref = (code: string) => `#/car/${code}`;
 
 /** Link to any team's page by its constructor id (e.g. "ferrari"). */
 export const teamHref = (id: string) => `#/team/${id}`;

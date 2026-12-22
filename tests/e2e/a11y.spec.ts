@@ -26,6 +26,7 @@ const PAGES: [string, string, string?][] = [
   ['Calendar Table', '#/calendar', 'Table'],
   ['Drivers', '#/drivers'],
   ['Driver page', '#/driver/HAM'],
+  ['Car in 3D', '#/car/HAM'],
   ['Team page', '#/team/ferrari'],
   ['Race page', '#/race/21'],
   ['Settings', '#/settings'],
