@@ -1319,6 +1319,43 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test('the 3D car fills its area, in the middle and in its true shape', async ({ page }) => {
+  await setUp(page);
+  // Without this the picture is empty by the time the test reads it.
+  await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext as (kind: string, options?: object) => RenderingContext | null;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, options?: object) {
+      return get.call(this, kind, kind === 'webgl2' ? { ...options, preserveDrawingBuffer: true } : options);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+  await page.goto('#/car/HAM');
+  await page.getByRole('button', { name: 'Side', exact: true }).click({ timeout: 40_000 });
+  const problems = () => page.evaluate(() => {
+    const car = document.querySelector<HTMLCanvasElement>('.car3d-stage canvas');
+    if (!car?.width) return ['no car'];
+    const { width, height } = car;
+    const copy = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+    copy.drawImage(car, 0, 0);
+    const { data } = copy.getImageData(0, 0, width, height);
+    let [left, right, top, bottom] = [width, 0, height, 0];
+    for (let i = 0; i < width * height; i++) {
+      if (data[i * 4 + 3] < 245) continue; // the soft shadow
+      const [x, y] = [i % width, Math.floor(i / width)];
+      [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+    }
+    const [w, h] = [(right - left) / width, (bottom - top) / height];
+    const shape = (right - left) / (bottom - top);
+    return [
+      Math.max(w, h) < 0.8 && `small: ${w} by ${h}`,
+      Math.max(w, h) > 0.95 && `cut off: ${w} by ${h}`,
+      Math.abs((left + right) / 2 / width - 0.5) > 0.04 && 'off centre sideways',
+      Math.abs((top + bottom) / 2 / height - 0.5) > 0.04 && 'off centre up or down',
+      (shape < 4.5 || shape > 5.5) && `stretched: ${shape}`,
+    ].filter(Boolean);
+  });
+  await expect.poll(problems, { timeout: 40_000 }).toEqual([]);
+});
+
 test('when the 3D car cannot load, the page says why and offers a way out', async ({ page }) => {
   await setUp(page);
   // A saved older version asks for a file the last deploy removed.

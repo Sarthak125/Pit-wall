@@ -3,7 +3,7 @@
  * The model is Pit Wall's own design, built by scripts/car3d/build_car.py.
  */
 import {
-  CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
+  Box3, CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
   PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -124,7 +124,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       meshes.push({ mesh: o, material });
     });
     // Blender's axes (Z up) to three's (Y up).
-    return { object, name: partOf(object.name), home: object.position.clone(), away: new Vector3(x, z, -y), meshes };
+    const { min, max } = new Box3().setFromObject(object);
+    const corners = [min.x, max.x].flatMap((cx) => [min.y, max.y].flatMap((cy) => [min.z, max.z].map((cz) => new Vector3(cx, cy, cz))));
+    return { object, name: partOf(object.name), home: object.position.clone(), away: new Vector3(x, z, -y), corners, meshes };
   });
 
   // A soft shadow under the car.
@@ -163,22 +165,52 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let last = 0;
   const invalidate = () => { frame ||= requestAnimationFrame(draw); };
 
-  /** How far back the camera must be for the whole car to fit, on narrow screens too. */
-  const reach = (t: number) => (7.6 + 2.4 * t) * Math.max(1, 1.5 / camera.aspect);
+  /** The camera distance at which the car fills the picture, from where the camera is now. */
+  let fit = 1;
+  /** Keeps the car filling the picture and in the middle of it, from every side, while a visitor's own zoom is kept. */
+  function frameCar() {
+    camera.lookAt(CENTRE);
+    const [right, up, back] = [new Vector3(), new Vector3(), new Vector3()];
+    camera.matrixWorld.compose(camera.position, camera.quaternion, camera.scale).extractBasis(right, up, back);
+    const tall = Math.tan((camera.fov * Math.PI) / 360);
+    const seen = parts.flatMap((p) => p.corners.map((c) => {
+      const q = c.clone().addScaledVector(p.away, apart).sub(CENTRE);
+      return [q.dot(right) / (tall * camera.aspect), q.dot(up) / tall, q.dot(back)];
+    }));
+    // The car's edges in the picture (-1 to 1) from this far away.
+    const edges = (d: number, axis: 0 | 1) => {
+      const at = seen.map((q) => q[axis] / (d - q[2]));
+      return [Math.min(...at), Math.max(...at)];
+    };
+    let near = Math.max(...seen.map((q) => q[2])) + 0.1;
+    let far = 60;
+    for (let i = 0; i < 26; i++) {
+      const d = (near + far) / 2;
+      if (([0, 1] as const).every((axis) => edges(d, axis)[1] - edges(d, axis)[0] < 1.8)) far = d;
+      else near = d;
+    }
+    const zoomed = camera.position.distanceTo(CENTRE) / fit;
+    const [x, y] = ([0, 1] as const).map((axis) => (edges(far, axis)[0] + edges(far, axis)[1]) / 2 / zoomed);
+    fit = far;
+    camera.position.sub(CENTRE).setLength(fit * zoomed).add(CENTRE);
+    controls.minDistance = fit * 0.65;
+    controls.maxDistance = fit * 1.5;
+    // The size given here also sets the picture's shape, so it has to be the real one.
+    const { aspect } = camera;
+    camera.setViewOffset(aspect, 1, (x * aspect) / 2, -y / 2, aspect, 1);
+  }
 
   function draw(now: number) {
     frame = 0;
     const step = calm.matches ? 1 : Math.min(1, (last ? now - last : 16) / 180);
     last = now;
     if (apart !== apartTo) {
-      const before = reach(apart);
       apart = Math.abs(apartTo - apart) < 0.002 ? apartTo : apart + (apartTo - apart) * step;
-      camera.position.sub(CENTRE).multiplyScalar(reach(apart) / before).add(CENTRE);
       place();
     }
     if (turnTo) {
       const offset = camera.position.clone().sub(CENTRE);
-      const to = turnTo.clone().multiplyScalar(reach(apart));
+      const to = turnTo.clone().multiplyScalar(fit);
       const length = offset.length() + (to.length() - offset.length()) * step;
       offset.lerp(to, step);
       // Opposite views would swing through the car: go around its side instead.
@@ -188,6 +220,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       camera.position.copy(CENTRE).add(offset);
     }
     const moving = controls.update();
+    frameCar();
     renderer.render(scene, camera);
     if (moving || turnTo || apart !== apartTo) invalidate();
     else last = 0;
@@ -198,22 +231,15 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     shadow.position.y = 0.005 - 0.6 * apart;
   }
 
-  const setLimits = () => {
-    controls.minDistance = 4;
-    controls.maxDistance = reach(1) * 1.1;
-  };
   const resize = () => {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
-    const before = reach(apart);
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    camera.position.sub(CENTRE).multiplyScalar(reach(apart) / before).add(CENTRE);
-    setLimits();
+    frameCar();
     renderer.setSize(w, h);
     invalidate();
   };
-  camera.position.copy(VIEWS.front).multiplyScalar(reach(0)).add(CENTRE);
+  camera.position.copy(VIEWS.front).add(CENTRE);
   resize();
   place();
   const observer = new ResizeObserver(resize);
