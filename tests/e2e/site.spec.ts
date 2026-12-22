@@ -1251,3 +1251,46 @@ test('Settings shows the version the app was built from, with a link to the chan
   await expect(page.getByRole('link', { name: "What's new" })).toHaveAttribute('href', /CHANGELOG\.md$/);
   expect(errors).toEqual([]);
 });
+
+test('the favourite pickers are an even grid, and a pick with the keyboard is kept after a reload', async ({ page }) => {
+  const errors = await setUp(page);
+  for (const [route, name, saved] of [['#/driver', /^Lewis Hamilton, Ferrari, P\d+/, 'HAM'], ['#/team', /^Ferrari, P\d+/, 'ferrari']] as const) {
+    await page.goto(route);
+    const cards = page.locator('.pick-card');
+    await expect(cards.first()).toBeVisible({ timeout: 40_000 });
+    const widths = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    await noSidewaysScroll(page);
+    await page.getByRole('button', { name }).press('Enter');
+    await expect(cards).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('main h1')).toContainText(saved === 'HAM' ? 'Hamilton' : 'Ferrari', { timeout: 40_000 });
+    expect(await page.evaluate(() => localStorage.getItem('pitwall:settings'))).toContain(saved);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the favourite pickers give no positions away in spoiler-free mode', async ({ page }) => {
+  await setUp(page, AFTER_RACE, { spoilerFree: true });
+  for (const route of ['#/driver', '#/team']) {
+    await page.goto(route);
+    await expect(page.locator('.pick-card').first()).toBeVisible({ timeout: 40_000 });
+    await expect(page.locator('.pick-side')).toHaveCount(0);
+    const names = await page.locator('.pick-name').allInnerTexts();
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  }
+});
+
+for (const theme of ['dark', 'light']) {
+  test(`the favourite pickers (${theme}) have no WCAG A or AA problems axe can find`, async ({ page }) => {
+    await setUp(page, AFTER_RACE, { theme });
+    await servePhotos(page);
+    for (const route of ['#/driver', '#/team']) {
+      await page.goto(route);
+      await expect(page.locator('.pick-card').first()).toBeVisible({ timeout: 40_000 });
+      if (route === '#/driver') await page.getByText('Photo credits').click();
+      const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    }
+  });
+}

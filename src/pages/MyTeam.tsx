@@ -29,6 +29,11 @@ export function MyTeam() {
   const param = useRouteParam();
   const { season } = useSettings();
   const teams = useConstructorStandings(season);
+  const spoilers = useSpoilers();
+  // Spoiler-free mode hides positions and points, so the list goes alphabetical instead of championship order.
+  const covered = season === 'current' && spoilers.standingsHidden;
+  const list = teams.data?.standings ?? [];
+  const sorted = covered ? [...list].sort((a, b) => a.Constructor.name.localeCompare(b.Constructor.name)) : list;
   // #/team/ID shows any team; #/team alone shows the favourite.
   if (param) return <AnyTeam key={param} id={param} season={season} isFav={team?.id === param} />;
   if (!team) {
@@ -38,20 +43,26 @@ export function MyTeam() {
         <section className="card">
           <h1 className="h2" style={{ marginBottom: 6 }}>My Team</h1>
           <p className="muted" style={{ marginTop: 0 }}>Pick a favourite team to see its stats here, including both cars live during sessions.</p>
-          {teams.isLoading ? <Loading rows={6} /> : (
-            <div className="driver-grid">
-              {(teams.data?.standings ?? []).map((t) => (
+          {teams.isLoading ? <Loading rows={6} /> : teams.error && !sorted.length ? <ErrorBox error={teams.error} what="constructor standings" /> : !sorted.length ? <Empty>No teams for this season yet.</Empty> : (
+            <div className="pick-grid">
+              {sorted.map((t) => (
                 <button
                   key={t.Constructor.constructorId}
-                  className="inset driver-card"
-                  style={{ borderTopColor: teamColour(t.Constructor.constructorId), cursor: 'pointer', textAlign: 'left', color: 'inherit', '--team': teamColour(t.Constructor.constructorId) } as React.CSSProperties}
+                  className="pick-card"
+                  style={{ '--team': teamColour(t.Constructor.constructorId) } as React.CSSProperties}
+                  aria-label={`${t.Constructor.name}${covered ? '' : `, P${t.position ?? t.positionText}, ${t.points} points`}. Make favourite team`}
                   onClick={() => setFavoriteTeam(t.Constructor.constructorId, t.Constructor.name)}
                 >
-                  <span className="team-flag"><FlagIcon /></span>
-                  <span>
-                    <span style={{ fontWeight: 600, display: 'block' }}>{t.Constructor.name}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>P{t.position ?? t.positionText} · {t.points} pts</span>
+                  <span className="team-flag"><FlagIcon size={24} /></span>
+                  <span className="pick-who">
+                    <span className="pick-name">{t.Constructor.name}</span>
                   </span>
+                  {!covered && (
+                    <span className="pick-side">
+                      <span className="pick-pos">P{t.position ?? t.positionText}</span>
+                      <span className="pick-pts">{t.points} pts</span>
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

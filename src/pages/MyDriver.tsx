@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getCareerCounts, getCareerTitles, getCircuitHistory, getQualifying, type DriverStanding } from '../api/jolpica';
@@ -18,7 +19,7 @@ import { href, raceHref, useRouteParam } from '../lib/router';
 import { niceName } from '../lib/format';
 import { setFavorite, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
-import { DriverCardSection } from '../components/DriverCard';
+import { DriverCardSection, Silhouette } from '../components/DriverCard';
 import { TitleScenario } from '../components/TitleScenario';
 import { useSpoilers } from '../hooks/useSpoilers';
 
@@ -29,37 +30,65 @@ export function MyDriver() {
   const standings = useDriverStandings(season);
   // #/driver/CODE shows any driver; #/driver alone shows the favourite.
   if (param) return <Profile key={param} code={param} name={fav?.code === param ? fav.name : ''} season={season} isFav={fav?.code === param} />;
-  if (!fav) return <PickFavourite standings={standings.data?.standings ?? []} loading={standings.isLoading} />;
+  if (!fav) return <PickFavourite standings={standings.data?.standings ?? []} loading={standings.isLoading} error={standings.error} />;
   return <Profile code={fav.code} name={fav.name} season={season} isFav />;
 }
 
-function PickFavourite({ standings, loading }: { standings: DriverStanding[]; loading: boolean }) {
+function PickFavourite({ standings, loading, error }: { standings: DriverStanding[]; loading: boolean; error: unknown }) {
+  const { season } = useSettings();
+  const spoilers = useSpoilers();
+  // Spoiler-free mode hides positions and points, so the list goes alphabetical instead of championship order.
+  const covered = season === 'current' && spoilers.standingsHidden;
+  const photos = useDriverPhotos();
+  const list = covered ? [...standings].sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName)) : standings;
+  const credited = list.filter((d) => photos[d.Driver.driverId]);
   return (
     <>
       <FavTabs active="driver" />
       <section className="card">
         <h1 className="h2" style={{ marginBottom: 6 }}>My Driver</h1>
         <p className="muted" style={{ marginTop: 0 }}>Pick a favourite driver to see all their stats here, including live data during sessions.</p>
-        {loading ? <Loading rows={6} /> : (
-          <div className="driver-grid">
-            {standings.map((d) => {
+        {loading ? <Loading rows={6} /> : error && !list.length ? <ErrorBox error={error} what="standings" /> : !list.length ? <Empty>No drivers for this season yet.</Empty> : (
+          <div className="pick-grid">
+            {list.map((d) => {
               const team = d.Constructors[d.Constructors.length - 1];
+              const name = `${d.Driver.givenName} ${d.Driver.familyName}`;
               return (
                 <button
                   key={d.Driver.driverId}
-                  className="inset driver-card"
-                  style={{ borderTopColor: teamColour(team?.constructorId ?? team?.name), cursor: 'pointer', textAlign: 'left', color: 'inherit' }}
-                  onClick={() => setFavorite(d.Driver.code ?? '', `${d.Driver.givenName} ${d.Driver.familyName}`)}
+                  className="pick-card"
+                  style={{ '--team': teamColour(team?.constructorId ?? team?.name) } as React.CSSProperties}
+                  aria-label={`${name}, ${team?.name ?? ''}${covered ? '' : `, P${d.position ?? d.positionText}, ${d.points} points`}. Make favourite driver`}
+                  onClick={() => setFavorite(d.Driver.code ?? '', name)}
                 >
-                  <span className="fav-star"><StarIcon /></span>
-                  <span>
-                    <span style={{ fontWeight: 600, display: 'block' }}>{d.Driver.givenName} {d.Driver.familyName}</span>
-                    <span className="muted" style={{ fontSize: 12 }}>{team?.name} · P{d.position ?? d.positionText}</span>
+                  <span className="pick-pic">
+                    <span className="pick-face">{photos[d.Driver.driverId] ? <img src={photos[d.Driver.driverId].url} alt="" loading="lazy" decoding="async" /> : <Silhouette />}</span>
+                    <span className="pick-badge fav-star"><StarIcon size={14} /></span>
                   </span>
+                  <span className="pick-who">
+                    <span className="pick-first">{d.Driver.givenName}</span>
+                    <span className="pick-name">{d.Driver.familyName}</span>
+                    <span className="pick-team">{team?.name}</span>
+                  </span>
+                  {!covered && (
+                    <span className="pick-side">
+                      <span className="pick-pos">P{d.position ?? d.positionText}</span>
+                      <span className="pick-pts">{d.points} pts</span>
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
+        )}
+        {credited.length > 0 && (
+          <details className="pick-credits">
+            <summary>Photo credits</summary>
+            <p>{credited.map((d, i) => {
+              const p = photos[d.Driver.driverId];
+              return <span key={d.Driver.driverId}>{i ? '; ' : ''}{d.Driver.familyName} by {p.artist || 'unknown author'}, <a href={p.page} target="_blank" rel="noreferrer">{p.licence}</a></span>;
+            })}, via Wikimedia Commons.</p>
+          </details>
         )}
       </section>
       <Footer />

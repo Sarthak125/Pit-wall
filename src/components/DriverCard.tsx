@@ -18,7 +18,7 @@ const NATIONS: Record<string, string> = {
   Japanese: 'JPN', Mexican: 'MEX', Finnish: 'FIN', Brazilian: 'BRA', Argentine: 'ARG', Chinese: 'CHN', American: 'USA', Danish: 'DEN', 'New Zealander': 'NZL',
 };
 
-function Silhouette() {
+export function Silhouette() {
   return (
     <svg className="dc-silhouette" viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
       <circle cx="54" cy="36" r="17" fill="rgba(255,255,255,.14)" />

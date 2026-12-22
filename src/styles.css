@@ -356,7 +356,6 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; colo
 .star-btn { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--faint); cursor: pointer; }
 .star-btn:hover { color: var(--text); }
 .star-btn[aria-pressed='true'] { color: var(--amber); border-color: var(--amber-line); background: var(--amber-bg-2); }
-.driver-card.is-fav { box-shadow: 0 0 0 1px var(--amber-line); }
 .fav-card { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 18px 24px; border-left: 4px solid; }
 .fav-card .name { font-family: var(--display); font-weight: 700; font-size: 30px; line-height: 1; }
 .fav-stats { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-left: auto; }
@@ -419,7 +418,6 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; colo
 .card-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; border-radius: 8px; }
 .dname { text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; }
 .card-link:hover .dname, .card-link:focus-visible .dname { text-decoration-color: currentColor; }
-.driver-card:hover { border-color: var(--hover-line); }
 
 /* Driver names in tables open the driver's stats page */
 .name-link { font-weight: 600; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 3px; transition: text-decoration-color 0.15s; padding: 6px 0; }
@@ -1467,3 +1465,24 @@ html { zoom: 1.1; }
   .topbar .icon-btn { width: 34px; }
   .brand-name { font-size: 17px; }
 }
+
+/* Favourite pickers (My Driver, My Team): even cards, team colour on the left edge. The star or flag fills on hover and focus. */
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.pick-card { display: flex; align-items: center; gap: 14px; min-height: 80px; min-width: 0; padding: 10px 14px 10px 12px; text-align: left; color: inherit; font: inherit; cursor: pointer; background: linear-gradient(90deg, color-mix(in srgb, var(--team) 12%, var(--inset)), var(--inset) 55%); border: 1px solid var(--line); border-left: 4px solid var(--team); border-radius: 10px; transition: border-color 0.15s, transform 0.15s; }
+.pick-card:hover, .pick-card:focus-visible { border-color: var(--team); transform: translateY(-1px); }
+.pick-card:active { transform: none; }
+.pick-pic { position: relative; flex: none; }
+.pick-face { display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: var(--raised); }
+.pick-face img, .pick-face svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.pick-badge { position: absolute; right: -5px; bottom: -3px; padding: 4px; border-radius: 50%; background: var(--inset); border: 1px solid var(--line-strong); }
+.pick-card:hover .pick-badge svg, .pick-card:focus-visible .pick-badge svg, .pick-card:hover .team-flag path, .pick-card:focus-visible .team-flag path { fill: currentColor; }
+.pick-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pick-first, .pick-team { font-size: 12px; color: var(--muted); }
+.pick-name { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.1; }
+.pick-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.pick-pos { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 1; }
+.pick-pts { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pick-credits { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.pick-credits summary { cursor: pointer; padding: 6px 0; }
+.pick-credits a { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .pick-card { transition: none; } .pick-card:hover, .pick-card:focus-visible { transform: none; } }
