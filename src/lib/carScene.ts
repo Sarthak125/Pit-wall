@@ -13,6 +13,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
 import type { CarPaint } from './carPaint';
 import type { CarPart } from './carParts';
+import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top';
 
@@ -35,12 +36,16 @@ const CENTRE = new Vector3(0.1, 0.4, 0);
 /** The site's name for a model object: the four wheels are one part, and the number belongs to the nose. */
 const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o) as CarPart;
 
+type Shade = Exclude<keyof CarPaint, 'pattern' | 'number'>;
+
+/** The painted body objects, as the patterns count them (see PATTERN_GLSL). */
+const SHELL: Record<string, number> = { nose: 0, monocoque: 0, engine_cover: 1, sidepods: 2, front_wing: 3, rear_wing: 3, halo: 3 };
 /** Which paint a surface takes, or nothing for bare carbon, tyres, the helmet and other parts that never change. */
-function paintFor(object: string, material: string): keyof CarPaint | undefined {
-  const shell = ['nose', 'monocoque', 'sidepods', 'engine_cover'].includes(object);
-  if (material === 'team') return shell || object === 'driver' ? 'main' : 'accent';
-  if (shell && material === 'body') return 'body';
-  if (shell && material === 'white') return 'stripe';
+function paintFor(object: string, material: string): Shade | undefined {
+  if (object === 'halo') return 'halo';
+  if (material === 'team') return object === 'front_wing' ? 'wing' : object === 'rear_wing' ? 'tail' : SHELL[object] !== undefined || object === 'driver' ? 'main' : 'trim';
+  if (SHELL[object] < 3 && material === 'body') return 'body';
+  if (SHELL[object] < 3 && material === 'white') return 'stripe';
 }
 
 export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void): Promise<CarScene> {
@@ -70,7 +75,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   scene.add(key, rim, gltf.scene);
 
   // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
-  const painted: { material: MeshStandardMaterial; as: keyof CarPaint }[] = [];
+  const painted: { material: MeshStandardMaterial; as: Shade }[] = [];
+  const look = { uMain: { value: new Color() }, uBody: { value: new Color() }, uStripe: { value: new Color() }, uAccent: { value: new Color() }, uExtra: { value: new Color() }, uPattern: { value: 0 }, uLift: { value: false } };
+  gltf.scene.updateMatrixWorld(true);
   const numberCanvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
   const numberTexture = new CanvasTexture(numberCanvas);
   numberTexture.colorSpace = SRGBColorSpace;
@@ -91,11 +98,21 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
         material = material.clone();
         material.metalness = 0;
         painted.push({ material, as });
+        const place = SHELL[object.name];
+        if (place !== undefined) {
+          // Where the mesh sits on the car in one piece, so the pattern stays with it when the car is pulled apart.
+          const own = { uCar: { value: o.matrixWorld.clone() }, uKind: { value: as === 'body' ? 0 : as === 'stripe' ? 2 : 1 }, uPart: { value: place } };
+          material.onBeforeCompile = (shader) => {
+            Object.assign(shader.uniforms, look, own);
+            shader.vertexShader = `uniform mat4 uCar;\nvarying vec3 vCar;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCar = (uCar * vec4(position, 1.0)).xyz;')}`;
+            shader.fragmentShader = `${PATTERN_GLSL}${shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = smoothLivery(diffuseColor.rgb);')}`;
+          };
+        }
         o.material = material;
       }
       materials.add(material);
       // Bare carbon mirrors the bright studio and turns silver without this.
-      if (material.name === 'carbon') Object.assign(material, { color: new Color('#0a0b0d'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
+      if (material.name === 'carbon' && !as) Object.assign(material, { color: new Color('#0a0b0d'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
       if (material.name === 'number') Object.assign(material, { map: numberTexture, transparent: true, depthWrite: false });
       if (!lit.has(material) && !as && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
         const m = material.clone();
@@ -222,19 +239,33 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     paint(paint, number) {
       const c = new Color(paint.main);
       for (const p of painted) p.material.color.set(paint[p.as]);
+      look.uMain.value.set(paint.main);
+      look.uBody.value.set(paint.body);
+      look.uStripe.value.set(paint.stripe);
+      look.uAccent.value.set(paint.accent);
+      look.uExtra.value.set(paint.extra);
+      look.uPattern.value = PATTERNS.indexOf(paint.pattern);
       const g = numberCanvas.getContext('2d')!;
       g.clearRect(0, 0, 256, 256);
       g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       // Dark digits on light paint, white on the rest (colour channels are linear here, so this is luminance).
-      g.fillStyle = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? '#0b0d10' : '#ffffff';
+      g.fillStyle = paint.number ?? (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? '#0b0d10' : '#ffffff');
+      if (paint.pattern === 'split') {
+        // The nose is half black, half white, so the digits swap colour at the middle.
+        const halves = g.createLinearGradient(0, 0, 256, 0);
+        halves.addColorStop(0.5, '#ffffff');
+        halves.addColorStop(0.5, '#0b0d10');
+        g.fillStyle = halves;
+      }
       g.fillText(number, 128, 140, 250);
       numberTexture.needsUpdate = true;
       invalidate();
     },
     explode(on) { apartTo = on ? 1 : 0; invalidate(); },
     select(part) {
+      look.uLift.value = !!part;
       for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
       invalidate();
     },

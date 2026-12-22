@@ -95,7 +95,7 @@ export function Car3D() {
             {VIEWS.map(([v, label]) => <button key={v} className="tab" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
           </div>
         </div>
-        <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own design, not the team's real car.</p>
+        <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.</p>
       </section>
       <Footer />
     </>
