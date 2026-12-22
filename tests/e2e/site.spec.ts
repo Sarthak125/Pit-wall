@@ -1275,7 +1275,7 @@ test('the favourite pickers give no positions away in spoiler-free mode', async 
   for (const route of ['#/driver', '#/team']) {
     await page.goto(route);
     await expect(page.locator('.pick-card').first()).toBeVisible({ timeout: 40_000 });
-    await expect(page.locator('.pick-side')).toHaveCount(0);
+    await expect(page.locator('.pick-pos')).toHaveCount(0);
     const names = await page.locator('.pick-name').allInnerTexts();
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   }

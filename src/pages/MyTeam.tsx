@@ -30,7 +30,7 @@ export function MyTeam() {
   const { season } = useSettings();
   const teams = useConstructorStandings(season);
   const spoilers = useSpoilers();
-  // Spoiler-free mode hides positions and points, so the list goes alphabetical instead of championship order.
+  // Spoiler-free mode hides positions, so the list goes alphabetical instead of championship order.
   const covered = season === 'current' && spoilers.standingsHidden;
   const list = teams.data?.standings ?? [];
   const sorted = covered ? [...list].sort((a, b) => a.Constructor.name.localeCompare(b.Constructor.name)) : list;
@@ -44,25 +44,20 @@ export function MyTeam() {
           <h1 className="h2" style={{ marginBottom: 6 }}>My Team</h1>
           <p className="muted" style={{ marginTop: 0 }}>Pick a favourite team to see its stats here, including both cars live during sessions.</p>
           {teams.isLoading ? <Loading rows={6} /> : teams.error && !sorted.length ? <ErrorBox error={teams.error} what="constructor standings" /> : !sorted.length ? <Empty>No teams for this season yet.</Empty> : (
-            <div className="pick-grid">
+            <div className="pick-grid pick-teams">
               {sorted.map((t) => (
                 <button
                   key={t.Constructor.constructorId}
                   className="pick-card"
                   style={{ '--team': teamColour(t.Constructor.constructorId) } as React.CSSProperties}
-                  aria-label={`${t.Constructor.name}${covered ? '' : `, P${t.position ?? t.positionText}, ${t.points} points`}. Make favourite team`}
+                  aria-label={`${t.Constructor.name}${covered ? '' : `, P${t.position ?? t.positionText}`}. Make favourite team`}
                   onClick={() => setFavoriteTeam(t.Constructor.constructorId, t.Constructor.name)}
                 >
-                  <span className="team-flag"><FlagIcon size={24} /></span>
+                  <span className="pick-face team-flag"><FlagIcon size={36} /></span>
                   <span className="pick-who">
                     <span className="pick-name">{t.Constructor.name}</span>
                   </span>
-                  {!covered && (
-                    <span className="pick-side">
-                      <span className="pick-pos">P{t.position ?? t.positionText}</span>
-                      <span className="pick-pts">{t.points} pts</span>
-                    </span>
-                  )}
+                  {!covered && <span className="pick-pos">P{t.position ?? t.positionText}</span>}
                 </button>
               ))}
             </div>

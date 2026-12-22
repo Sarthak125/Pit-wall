@@ -161,7 +161,7 @@ Open any race from the Calendar (or anywhere a race name links). Addresses: `#/r
 
 ### Favourites: Driver tab
 
-Pick a favourite driver from the cards on this tab (photo, team, championship position and points), with the star on the Drivers page or in Settings. They are highlighted in the standings, Live Timing and the FIA feed, and the **Favourites** page shows:
+Pick a favourite driver from the cards on this tab (photo, team and championship position), with the star on the Drivers page or in Settings. They are highlighted in the standings, Live Timing and the FIA feed, and the **Favourites** page shows:
 
 - Championship position, points and gaps to the drivers around them.
 - Season stats: wins, podiums, poles, front-row starts, fastest laps, points finishes, average finish, average grid, positions gained, DNFs, sprint points and points per race.

@@ -1466,23 +1466,26 @@ html { zoom: 1.1; }
   .brand-name { font-size: 17px; }
 }
 
-/* Favourite pickers (My Driver, My Team): even cards, team colour on the left edge. The star or flag fills on hover and focus. */
-.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.pick-card { display: flex; align-items: center; gap: 14px; min-height: 80px; min-width: 0; padding: 10px 14px 10px 12px; text-align: left; color: inherit; font: inherit; cursor: pointer; background: linear-gradient(90deg, color-mix(in srgb, var(--team) 12%, var(--inset)), var(--inset) 55%); border: 1px solid var(--line); border-left: 4px solid var(--team); border-radius: 10px; transition: border-color 0.15s, transform 0.15s; }
+/* Favourite pickers (My Driver, My Team): a photo (or the team's flag) over the name, with a line in the team colour.
+   Five across fits the season's 25 drivers in full rows. The star shows, and the flag fills, on hover and focus. */
+.pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pick-card { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 0; overflow: hidden; text-align: left; color: inherit; font: inherit; cursor: pointer; background: var(--inset); border: 1px solid var(--line-soft); border-radius: 10px; transition: border-color 0.15s, transform 0.15s; }
 .pick-card:hover, .pick-card:focus-visible { border-color: var(--team); transform: translateY(-1px); }
 .pick-card:active { transform: none; }
-.pick-pic { position: relative; flex: none; }
-.pick-face { display: block; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: var(--raised); }
-.pick-face img, .pick-face svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
-.pick-badge { position: absolute; right: -5px; bottom: -3px; padding: 4px; border-radius: 50%; background: var(--inset); border: 1px solid var(--line-strong); }
+.pick-pic { position: relative; }
+.pick-face { display: block; width: 100%; aspect-ratio: 1; overflow: hidden; background: var(--raised); border-bottom: 3px solid var(--team); }
+.pick-face img, .pick-face .dc-silhouette { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.pick-face.team-flag { display: flex; align-items: center; justify-content: center; aspect-ratio: 2; background: color-mix(in srgb, var(--team) 14%, var(--inset)); }
+.pick-badge { position: absolute; right: 8px; bottom: 11px; padding: 5px; border-radius: 50%; background: var(--inset); border: 1px solid var(--line-strong); opacity: 0; transition: opacity 0.15s; }
+.pick-card:hover .pick-badge, .pick-card:focus-visible .pick-badge { opacity: 1; }
 .pick-card:hover .pick-badge svg, .pick-card:focus-visible .pick-badge svg, .pick-card:hover .team-flag path, .pick-card:focus-visible .team-flag path { fill: currentColor; }
-.pick-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.pick-who { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px 12px; }
 .pick-first, .pick-team { font-size: 12px; color: var(--muted); }
 .pick-name { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.1; }
-.pick-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.pick-pos { font-family: var(--display); font-weight: 700; font-size: 24px; line-height: 1; }
-.pick-pts { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pick-pos { position: absolute; top: 8px; left: 8px; padding: 4px 7px; border-radius: 6px; background: rgba(11, 13, 16, 0.8); color: #fff; font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1; }
 .pick-credits { margin-top: 14px; font-size: 12px; color: var(--muted); }
 .pick-credits summary { cursor: pointer; padding: 6px 0; }
 .pick-credits a { text-decoration: underline; }
+@media (min-width: 700px) { .pick-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .pick-grid.pick-teams { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .pick-face.team-flag { aspect-ratio: 5 / 2; } .pick-name { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .pick-card { transition: none; } .pick-card:hover, .pick-card:focus-visible { transform: none; } }

@@ -37,7 +37,7 @@ export function MyDriver() {
 function PickFavourite({ standings, loading, error }: { standings: DriverStanding[]; loading: boolean; error: unknown }) {
   const { season } = useSettings();
   const spoilers = useSpoilers();
-  // Spoiler-free mode hides positions and points, so the list goes alphabetical instead of championship order.
+  // Spoiler-free mode hides positions, so the list goes alphabetical instead of championship order.
   const covered = season === 'current' && spoilers.standingsHidden;
   const photos = useDriverPhotos();
   const list = covered ? [...standings].sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName)) : standings;
@@ -58,7 +58,7 @@ function PickFavourite({ standings, loading, error }: { standings: DriverStandin
                   key={d.Driver.driverId}
                   className="pick-card"
                   style={{ '--team': teamColour(team?.constructorId ?? team?.name) } as React.CSSProperties}
-                  aria-label={`${name}, ${team?.name ?? ''}${covered ? '' : `, P${d.position ?? d.positionText}, ${d.points} points`}. Make favourite driver`}
+                  aria-label={`${name}, ${team?.name ?? ''}${covered ? '' : `, P${d.position ?? d.positionText}`}. Make favourite driver`}
                   onClick={() => setFavorite(d.Driver.code ?? '', name)}
                 >
                   <span className="pick-pic">
@@ -70,12 +70,7 @@ function PickFavourite({ standings, loading, error }: { standings: DriverStandin
                     <span className="pick-name">{d.Driver.familyName}</span>
                     <span className="pick-team">{team?.name}</span>
                   </span>
-                  {!covered && (
-                    <span className="pick-side">
-                      <span className="pick-pos">P{d.position ?? d.positionText}</span>
-                      <span className="pick-pts">{d.points} pts</span>
-                    </span>
-                  )}
+                  {!covered && <span className="pick-pos">P{d.position ?? d.positionText}</span>}
                 </button>
               );
             })}
