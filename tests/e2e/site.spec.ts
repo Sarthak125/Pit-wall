@@ -1312,3 +1312,13 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
+
+test('a driver who went back to a team is shown at it, also when standings and results arrive together', async ({ page }) => {
+  // Before the race nothing is missing from Jolpica, and with Pit Wall's own copy both finish at the same moment.
+  const errors = await setUp(page, new Date('2026-11-20T08:00:00Z'));
+  await serveMirror(page);
+  // Lawson went from Racing Bulls to Red Bull and back.
+  await page.goto('#/driver/LAW');
+  await expect(page.locator('.profile-head')).toContainText('Racing Bulls', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+});
