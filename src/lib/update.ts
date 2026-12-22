@@ -2,11 +2,6 @@
 type Listener = () => void;
 const listeners = new Set<Listener>();
 let waiting = false;
-let apply: () => void = () => window.location.reload();
-
-export function setUpdateHandler(fn: () => void) {
-  apply = fn;
-}
 
 export function announceUpdate() {
   waiting = true;
@@ -19,8 +14,18 @@ export function onUpdate(l: Listener): () => void {
   return () => listeners.delete(l);
 }
 
-export function applyUpdate() {
-  // With no new version waiting there is nothing to switch to, so just load the page again.
-  if (waiting) apply();
-  else window.location.reload();
+/** Loads the page again in the newest version, first waiting for it to download if it has to. */
+export async function applyUpdate() {
+  const reload = () => window.location.reload();
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg?.waiting && !reg?.installing) await reg?.update().catch(() => {}); // offline: nothing new to find
+  const next = reg?.waiting ?? reg?.installing;
+  if (!next) return reload();
+  const follow = () => {
+    if (next.state === 'installed') next.postMessage({ type: 'SKIP_WAITING' });
+    // Redundant: the download failed, so the page is no better off waiting.
+    else if (next.state === 'activated' || next.state === 'redundant') reload();
+  };
+  next.addEventListener('statechange', follow);
+  follow();
 }

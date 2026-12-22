@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
-import { announceUpdate, setUpdateHandler } from './lib/update';
+import { announceUpdate } from './lib/update';
 import { onLateData, onSlowChange, slowServers } from './api/http';
 import { startAccount } from './lib/account';
 import { startPush } from './lib/push';
@@ -39,7 +39,7 @@ onSlowChange(() => {
 
 // Installs the service worker so the app can be added to the home screen and opens offline. When a new version
 // has downloaded, the update banner offers a reload instead of the old version lingering until the next visit.
-const updateSW = registerSW({
+registerSW({
   immediate: true,
   onNeedRefresh: () => announceUpdate(),
   onRegisteredSW: (_url, reg) => {
@@ -54,7 +54,6 @@ const updateSW = registerSW({
     setInterval(check, 30 * 60_000);
   },
 });
-setUpdateHandler(() => void updateSW(true));
 
 startAccount();
 startPush();

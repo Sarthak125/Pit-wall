@@ -10,7 +10,7 @@ export function UpdateBanner() {
   return (
     <div className="update-banner" role="status">
       <span>A new version of Pit Wall is ready.</span>
-      <button className="btn primary" onClick={() => applyUpdate()}>Reload</button>
+      <button className="btn primary" onClick={() => void applyUpdate()}>Reload</button>
       <button className="btn" onClick={() => setDismissed(true)}>Later</button>
     </div>
   );

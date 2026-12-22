@@ -35,7 +35,7 @@ export function Car3D() {
   const host = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
-  const [failed, setFailed] = useState<'graphics' | 'files' | null>(null);
+  const [failed, setFailed] = useState<'graphics' | 'files' | 'reloading' | null>(null);
   const [apart, setApart] = useState(false);
   const [part, setPart] = useState<CarPart | null>(null);
   const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
@@ -85,9 +85,10 @@ export function Car3D() {
           {!car && (
             <p role="status">
               {failed === 'graphics' ? "The car can't be shown because 3D graphics are off in this browser. Restart the browser, or turn on graphics acceleration in its settings."
+                : failed === 'reloading' ? 'Getting the latest version of Pit Wall. This can take a minute on a slow connection.'
                 : failed ? 'The car could not load. Pit Wall may have been updated since your last visit, or your connection dropped.' : 'Loading the car…'}
               {/* After a deploy, a saved older version asks for a file that is gone; only the new version can load the car. */}
-              {failed === 'files' && <button className="btn primary" onClick={applyUpdate}>Reload</button>}
+              {failed === 'files' && <button className="btn primary" onClick={() => { setFailed('reloading'); void applyUpdate(); }}>Reload</button>}
             </p>
           )}
         </div>
