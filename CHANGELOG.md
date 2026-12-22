@@ -14,6 +14,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Added
 
+- **3D car:** a car you can turn, zoom and pull apart for every driver, opened with **See the car in 3D** on the driver's page. Tap any of its 13 parts to read what it does. It is Pit Wall's own design with no logos: the shape is the same for every team, and only the colours and the driver's number change. For 2026 each team has its own paint, matched by eye to photos of the cars; earlier seasons use the team colour on black.
 - Team cards (Drivers, Teams) and team pages show each team's car and engine for 2026, for example McLaren MCL40 with a Mercedes power unit. They come from formula1.com's team pages, since none of Pit Wall's data sources have them; earlier seasons show neither.
 - Season picker: after the season's last race, the next season shows at the top (for example "2027 (next)") as soon as its calendar is in Pit Wall's race data, without waiting for Jolpica to make it the current season. Picking it shows its calendar and the countdown to its first race.
 - Live Timing: a **Top speeds** panel beside Best sectors, with each driver's highest speed at the two intermediates, the finish line and the speed trap, from Formula 1's live feed during sessions and OpenF1's laps afterwards.
@@ -21,6 +22,9 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 ### Fixed
 
+- Team colours now match the 2026 values in OpenF1's data. The clearest changes are Williams (deep blue instead of light blue), Cadillac (grey instead of gold) and Audi (a brighter red). Earlier seasons show the same colours.
+- A driver who changed teams and then went back is shown with the team they raced for last. Liam Lawson was shown as a Red Bull driver after returning to Racing Bulls.
+- Accessibility: the text on the tyre strategy bars, and in the tyre key on How to use, is now dark on every tyre colour. White was too faint on soft, intermediate and wet tyres. The stripes of a used set no longer run behind the text.
 - Accessibility: labels such as "Your team" and the race countdown on the Dashboard, and the overall rating on driver and team cards, were set in a way screen readers may ignore. They are now read out properly.
 - Favourites: choosing a driver or team is an even grid of cards again, with a large photo of the driver (or the team's flag), the team and the championship position. The cards had lost their layout and wrapped unevenly. In spoiler-free mode they are in alphabetical order without positions, and if the standings can't be loaded the page says so.
 - Driver cards: past seasons now show the car number each driver raced with that season. They showed today's number, so 2022 had Lando Norris as #1 and Max Verstappen as #3 instead of #4 and #1.
