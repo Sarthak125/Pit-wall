@@ -18,6 +18,7 @@ vi.mock('../../src/api/jolpica', () => ({
   getSchedule: async () => [raceOf(1, 20), raceOf(2, 13), raceOf(3, 6), raceOf(4, -1)],
   getRaceResults: async () => [{ ...raceOf(1, 20), Results: [{ position: '1', Driver: driver('AAA') }] }],
   getSprintResults: async () => [],
+  latestTeamLast: (rows: unknown) => rows,
   getDriverStandingsAt: async (_s: string, round: number) => ({ round, standings: [standing('AAA', 25, 1, 1), standing('BBB', 18, 0, 2)] }),
   getConstructorStandingsAt: async (_s: string, round: number) => ({ round, standings: [{ position: '1', positionText: '1', points: '43', wins: '1', Constructor: team }] }),
 }));

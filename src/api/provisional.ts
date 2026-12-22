@@ -14,6 +14,7 @@ import {
   getRaceResults,
   getSchedule,
   getSprintResults,
+  latestTeamLast,
   type ConstructorStanding,
   type DriverStanding,
   type Race,
@@ -263,7 +264,7 @@ function clock(sec: number): string {
 export function addDrivers(base: DriverStanding[], results: Result[], raceWinner?: string): DriverStanding[] {
   const add = new Map<string, number>();
   for (const r of results) add.set(r.Driver.driverId, (add.get(r.Driver.driverId) ?? 0) + Number(r.points));
-  const rows = base.map((s) => ({
+  const rows = latestTeamLast(base, results).map((s) => ({
     ...s,
     points: String(Number(s.points) + (add.get(s.Driver.driverId) ?? 0)),
     wins: String(Number(s.wins) + (s.Driver.driverId === raceWinner ? 1 : 0)),

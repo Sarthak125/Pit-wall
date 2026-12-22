@@ -1,24 +1,25 @@
 import { isLight } from './theme';
 /**
  * Team colours. OpenF1 supplies team_colour for live sessions; these are
- * fallbacks for Jolpica data, keyed by constructorId or a name fragment.
+ * fallbacks for Jolpica data, keyed by constructorId or a name fragment. The 2026 teams' are the ones OpenF1 gives for
+ * the 2026 season (checked 22 December 2026), so a team looks the same on every page.
  */
 const BY_ID: Record<string, string> = {
-  mclaren: '#FF8000',
-  ferrari: '#E8002D',
-  red_bull: '#3671C6',
-  mercedes: '#27F4D2',
+  mclaren: '#F47600',
+  ferrari: '#ED1131',
+  red_bull: '#4781D7',
+  mercedes: '#00D7B6',
   aston_martin: '#229971',
-  williams: '#64C4FF',
-  alpine: '#0093CC',
-  haas: '#B6BABD',
-  rb: '#6692FF',
-  racing_bulls: '#6692FF',
+  williams: '#1868DB',
+  alpine: '#00A1E8',
+  haas: '#9C9FA2',
+  rb: '#6C98FF',
+  racing_bulls: '#6C98FF',
   alphatauri: '#5E8FAA',
   sauber: '#52E252',
   kick_sauber: '#52E252',
-  audi: '#BB0A30',
-  cadillac: '#C9A227',
+  audi: '#F50537',
+  cadillac: '#909090',
 };
 
 const NAME_HINTS: [RegExp, string][] = [

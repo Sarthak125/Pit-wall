@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Footer } from '../components/Shell';
+import { ErrorBox } from '../components/States';
 import { useFavourite } from '../hooks/useFavourite';
 import { useDriverStandings, useResults } from '../hooks/useSeason';
+import { carPaint, type CarPaint } from '../lib/carPaint';
 import { CAR_PARTS, type CarPart } from '../lib/carParts';
 import type { CarScene, CarView } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
@@ -16,15 +18,18 @@ export function Car3D() {
   const param = useRouteParam();
   const fav = useFavourite();
   const { season } = useSettings();
-  const list = [...(useDriverStandings(season).data?.standings ?? [])].sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName));
+  const standings = useDriverStandings(season);
+  const table = standings.data;
+  const list = [...(table?.standings ?? [])].sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName));
   const results = useResults(season).data?.races;
   const code = param || fav?.code || list[0]?.Driver.code || '';
   const me = list.find((d) => d.Driver.code === code);
   const team = me?.Constructors.at(-1);
-  const colour = teamColour(team?.constructorId);
-  // The number raced with, which for a champion can differ from their own number.
+  const paint = carPaint(table?.offseason?.shown ?? table?.season, team?.constructorId, teamColour(team?.constructorId));
+  const paintKey = JSON.stringify(paint);
+  // The number raced with. A champion's can differ from their own number, so that one is used only when the results have none.
   const raced = results?.flatMap((r) => r.Results ?? []).findLast((r) => r.Driver.code === code)?.number;
-  const number = raced ?? me?.Driver.permanentNumber ?? '';
+  const number = raced ?? (results && me?.Driver.permanentNumber) ?? '';
 
   const host = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
@@ -48,7 +53,7 @@ export function Car3D() {
       });
     return () => { gone = true; made?.dispose(); };
   }, []);
-  useEffect(() => car?.paint(colour, number), [car, colour, number]);
+  useEffect(() => car?.paint(JSON.parse(paintKey) as CarPaint, number), [car, paintKey, number]);
   useEffect(() => car?.explode(apart), [car, apart]);
   useEffect(() => car?.select(part), [car, part]);
 
@@ -57,7 +62,7 @@ export function Car3D() {
       <div className="car3d-head">
         <div>
           <h1>{me ? `${me.Driver.familyName}'s car in 3D` : 'The car in 3D'}</h1>
-          <p className="muted">{team ? <>{team.name}{number && ` · #${number}`} · <a className="link" href={driverHref(code)}>Driver page</a></> : 'Pick a driver'}</p>
+          <p className="muted">{team ? <>{team.name}{number && ` · #${number}`} · <a className="link" href={driverHref(code)}>Driver page</a></> : standings.isLoading ? 'Loading the drivers…' : 'Pick a driver'}</p>
         </div>
         <label className="field">
           <span className="field-label">Driver</span>
@@ -67,6 +72,7 @@ export function Car3D() {
           </select>
         </label>
       </div>
+      {standings.error && <ErrorBox error={standings.error} what="the drivers" />}
       <section className="card car3d" aria-label="3D car">
         <div className="car3d-stage" ref={host}>
           {!car && <p role="status">{failed ? 'The 3D car could not load. Check your connection, or try a browser with 3D graphics (WebGL) turned on.' : 'Loading the car…'}</p>}

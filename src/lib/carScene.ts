@@ -11,12 +11,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
+import type { CarPaint } from './carPaint';
 import type { CarPart } from './carParts';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top';
 
 export interface CarScene {
-  paint: (colour: string, number: string) => void;
+  paint: (paint: CarPaint, number: string) => void;
   explode: (on: boolean) => void;
   select: (part: CarPart | null) => void;
   view: (v: CarView) => void;
@@ -33,6 +34,14 @@ const CENTRE = new Vector3(0.1, 0.4, 0);
 
 /** The site's name for a model object: the four wheels are one part, and the number belongs to the nose. */
 const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o) as CarPart;
+
+/** Which paint a surface takes, or nothing for bare carbon, tyres, the helmet and other parts that never change. */
+function paintFor(object: string, material: string): keyof CarPaint | undefined {
+  const shell = ['nose', 'monocoque', 'sidepods', 'engine_cover'].includes(object);
+  if (material === 'team') return shell || object === 'driver' ? 'main' : 'accent';
+  if (shell && material === 'body') return 'body';
+  if (shell && material === 'white') return 'stripe';
+}
 
 export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void): Promise<CarScene> {
   const [gltf] = await Promise.all([
@@ -61,7 +70,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   scene.add(key, rim, gltf.scene);
 
   // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
-  const team: MeshStandardMaterial[] = [];
+  const painted: { material: MeshStandardMaterial; as: keyof CarPaint }[] = [];
   const numberCanvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
   const numberTexture = new CanvasTexture(numberCanvas);
   numberTexture.colorSpace = SRGBColorSpace;
@@ -76,13 +85,19 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const meshes: { mesh: Mesh; material: Material }[] = [];
     object.traverse((o) => {
       if (!(o instanceof Mesh)) return;
-      const material = o.material as MeshStandardMaterial;
+      let material = o.material as MeshStandardMaterial;
+      const as = paintFor(object.name, material.name);
+      if (as) {
+        material = material.clone();
+        material.metalness = 0;
+        painted.push({ material, as });
+        o.material = material;
+      }
       materials.add(material);
-      if (material.name === 'team' && !team.includes(material)) team.push(material);
       // Bare carbon mirrors the bright studio and turns silver without this.
-      if (material.name === 'carbon') Object.assign(material, { color: new Color('#101216'), roughness: 0.62, clearcoat: 0 });
+      if (material.name === 'carbon') Object.assign(material, { color: new Color('#0a0b0d'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
       if (material.name === 'number') Object.assign(material, { map: numberTexture, transparent: true, depthWrite: false });
-      if (!lit.has(material) && material.name !== 'team' && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
+      if (!lit.has(material) && !as && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
         const m = material.clone();
         m.color.lerp(new Color('#8f9cae'), material.name === 'rubber' ? 0.25 : 0.7);
         lit.set(material, m);
@@ -204,16 +219,16 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   canvas.addEventListener('pointerup', release);
 
   return {
-    paint(colour, number) {
-      const c = new Color(colour);
-      for (const m of team) m.color.copy(c);
+    paint(paint, number) {
+      const c = new Color(paint.main);
+      for (const p of painted) p.material.color.set(paint[p.as]);
       const g = numberCanvas.getContext('2d')!;
       g.clearRect(0, 0, 256, 256);
       g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       // Dark digits on light paint, white on the rest (colour channels are linear here, so this is luminance).
-      g.fillStyle = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.3 ? '#0b0d10' : '#ffffff';
+      g.fillStyle = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? '#0b0d10' : '#ffffff';
       g.fillText(number, 128, 140, 250);
       numberTexture.needsUpdate = true;
       invalidate();

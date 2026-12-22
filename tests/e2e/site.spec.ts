@@ -1306,6 +1306,9 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
   await page.getByLabel('Driver', { exact: true }).selectOption('VER');
   await expect(page.getByRole('heading', { name: "Verstappen's car in 3D" })).toBeVisible();
+  // Lawson went from Racing Bulls to Red Bull and back.
+  await page.getByLabel('Driver', { exact: true }).selectOption('LAW');
+  await expect(page.locator('.car3d-head')).toContainText('Racing Bulls · #30', { timeout: 40_000 });
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

@@ -5,6 +5,8 @@ import {
   getRaceResults,
   getSchedule,
   getSprintResults,
+  latestTeamLast,
+  type DriverStanding,
   type Race,
   type RaceWithResults,
 } from '../api/jolpica';
@@ -61,6 +63,8 @@ async function currentYear(): Promise<string> {
   return standings?.season || String(new Date().getFullYear());
 }
 
+const lastRace = (races: RaceWithResults[] = []) => races.findLast((r) => r.Results?.length)?.Results ?? [];
+
 export function useDriverStandings(season: string) {
   const qc = useQueryClient();
   return useQuery({
@@ -69,14 +73,16 @@ export function useDriverStandings(season: string) {
       const late = () => qc.invalidateQueries({ queryKey: ['dstand', season] });
       const [jolpica, p] = await Promise.all([getDriverStandings(season), provisionalSoon(season, late)]);
       type Out = typeof jolpica & ProvisionalTag & OffseasonTag;
+      // Current teams come from the season's results when a page has them; useResults does the same if it finishes later.
+      const now = (rows: DriverStanding[]) => latestTeamLast(rows, lastRace(qc.getQueryData<{ races: RaceWithResults[] }>(['results', season])?.races));
       if (p) return { ...p.drivers, season: jolpica.season, ...tag(p) } as Out;
       if (season === 'current' && !jolpica.standings.length) {
         const upcoming = jolpica.season || (await currentYear());
         const shown = String(Number(upcoming) - 1);
         const prev = await getDriverStandings(shown);
-        if (prev.standings.length) return { ...prev, offseason: { shown, upcoming } } as Out;
+        if (prev.standings.length) return { ...prev, standings: now(prev.standings), offseason: { shown, upcoming } } as Out;
       }
-      return jolpica as Out;
+      return { ...jolpica, standings: now(jolpica.standings) } as Out;
     },
     staleTime: 10 * MIN,
     refetchInterval: 10 * MIN,
@@ -113,21 +119,27 @@ export function useResults(season: string) {
       const late = () => qc.invalidateQueries({ queryKey: ['results', season] });
       const [races, sprints, p] = await Promise.all([getRaceResults(season), getSprintResults(season), provisionalSoon(season, late)]);
       type Out = { races: RaceWithResults[]; sprints: RaceWithResults[] } & ProvisionalTag & OffseasonTag;
+      const done = (out: Out) => {
+        const table = qc.getQueryData<{ standings: DriverStanding[] }>(['dstand', season]);
+        const standings = table && latestTeamLast(table.standings, lastRace(out.races));
+        if (standings !== table?.standings) qc.setQueryData(['dstand', season], { ...table, standings });
+        return out;
+      };
       if (!p) {
         if (season === 'current' && !races.some((r) => r.Results?.length)) {
           const upcoming = await currentYear();
           const shown = String(Number(upcoming) - 1);
           const [prevRaces, prevSprints] = await Promise.all([getRaceResults(shown), getSprintResults(shown)]);
-          if (prevRaces.some((r) => r.Results?.length)) return { races: prevRaces, sprints: prevSprints, offseason: { shown, upcoming } } as Out;
+          if (prevRaces.some((r) => r.Results?.length)) return done({ races: prevRaces, sprints: prevSprints, offseason: { shown, upcoming } });
         }
-        return { races, sprints } as Out;
+        return done({ races, sprints });
       }
       // The provisional sessions replace any empty entry Jolpica has for the round.
       const merge = (list: RaceWithResults[], add: RaceWithResults | null) =>
         add ? [...list.filter((r) => r.round !== add.round), add].sort((a, b) => Number(a.round) - Number(b.round)) : list;
       // Every weekend filled in from OpenF1 (more than one when Jolpica has been behind for several races).
       const weekends = provisionalWeekends(p);
-      return { races: weekends.reduce((l, w) => merge(l, w.race), races), sprints: weekends.reduce((l, w) => merge(l, w.sprint), sprints), ...tag(p) } as Out;
+      return done({ races: weekends.reduce((l, w) => merge(l, w.race), races), sprints: weekends.reduce((l, w) => merge(l, w.sprint), sprints), ...tag(p) });
     },
     staleTime: 15 * MIN,
   });

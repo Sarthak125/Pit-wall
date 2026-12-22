@@ -112,6 +112,22 @@ export async function getSchedule(season: string): Promise<Race[]> {
   return data.MRData.RaceTable.Races;
 }
 
+/**
+ * Jolpica lists a driver's teams in the order they first drove for them, so one who went back to an earlier team would
+ * be shown at the wrong one. The app takes the last as the current team, so the latest race's team is moved there.
+ */
+export function latestTeamLast(standings: DriverStanding[], results: Result[]): DriverStanding[] {
+  const teamOf = new Map(results.map((r) => [r.Driver.driverId, r.Constructor.constructorId]));
+  let moved = false;
+  const rows = standings.map((s) => {
+    const now = s.Constructors.find((c) => c.constructorId === teamOf.get(s.Driver.driverId));
+    if (!now || now === s.Constructors[s.Constructors.length - 1]) return s;
+    moved = true;
+    return { ...s, Constructors: [...s.Constructors.filter((c) => c !== now), now] };
+  });
+  return moved ? rows : standings;
+}
+
 export async function getDriverStandings(season: string) {
   const data = await jolpicaGet<
     MR<{ StandingsTable: { season?: string; StandingsLists: { round: string; season?: string; DriverStandings: DriverStanding[] }[] } }>

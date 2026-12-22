@@ -105,7 +105,8 @@ export function Dashboard() {
     const prog = pointsProgression(results.data.races, results.data.sprints, top.map((d) => d.Driver.driverId));
     const used = new Set<string>();
     return top.map((d) => {
-      const colour = teamColour(d.Constructors[0]?.constructorId ?? d.Constructors[0]?.name);
+      const team = d.Constructors[d.Constructors.length - 1];
+      const colour = teamColour(team?.constructorId ?? team?.name);
       // Team-mates share their team colour; the second car's line is dashed, as in the other charts.
       const dashed = used.has(colour);
       used.add(colour);
