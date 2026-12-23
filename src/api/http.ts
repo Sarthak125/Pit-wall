@@ -3,6 +3,14 @@
  * and an optional localStorage cache for slow-changing data.
  */
 
+let onHold = () => false;
+
+/** Starts no new requests while `wanted` says so, for 15 seconds at most: an update that hangs must not leave a page without data. */
+export function holdRequests(wanted: () => boolean) {
+  const until = Date.now() + 15_000;
+  onHold = () => Date.now() < until && wanted();
+}
+
 export class RateLimiter {
   private stamps: number[] = [];
   private queue: Promise<void> = Promise.resolve();
@@ -33,6 +41,10 @@ export class RateLimiter {
   private async waitForSlot(signal?: AbortSignal): Promise<void> {
     for (;;) {
       if (signal?.aborted) throw abortError();
+      if (onHold()) {
+        await sleep(100, signal);
+        continue;
+      }
       const now = Date.now();
       this.stamps = this.stamps.filter((t) => now - t < 60_000);
       // A slightly longer window than a second leaves a margin, so requests never bunch up past the per-second limit.

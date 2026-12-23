@@ -1,3 +1,5 @@
+import { holdRequests } from '../api/http';
+
 /** Bridges the service worker's "new version waiting" signal to the update banner. */
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -56,15 +58,29 @@ export function loadedFine() {
 }
 
 /**
+ * Downloads the files of a new version side by side. The service worker takes them one after another, which was 10 seconds on
+ * the live site just after a deploy; it now finds them in the browser's cache. Only a help: without it the update still works.
+ */
+async function fetchAhead(script: string) {
+  try {
+    const list = await (await fetch(script, { cache: 'no-cache' })).text();
+    for (const [, file] of list.matchAll(/url:"([^"]+)"/g)) fetch(new URL(file, script)).catch(() => {});
+  } catch { /* the service worker reports what is wrong */ }
+}
+
+/**
  * Loads the page again in the newest version, first waiting for it to download if it has to. Nothing happens once `wanted`
  * says no, for example because the visitor has gone to another page meanwhile.
  */
 export async function applyUpdate(wanted = () => true) {
+  // The browser switches versions only once the old one has answered every request, and a season's results are many.
+  holdRequests(wanted);
   const reload = () => { if (wanted()) window.location.reload(); };
   const reg = await navigator.serviceWorker?.getRegistration();
   if (!reg?.waiting && !reg?.installing) await reg?.update().catch(() => {}); // offline: nothing new to find
   const next = reg?.waiting ?? reg?.installing;
   if (!next) return reload();
+  if (next.state === 'installing') void fetchAhead(next.scriptURL);
   const follow = () => {
     if (next.state === 'installed' && wanted()) next.postMessage({ type: 'SKIP_WAITING' });
     // Redundant: the download failed, so the page is no better off waiting.

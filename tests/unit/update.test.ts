@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { RateLimiter } from '../../src/api/http';
 import { answerOtherTabs, applyUpdate, loadedFine, mayUpdateItself } from '../../src/lib/update';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -63,6 +64,46 @@ test('nothing is switched or reloaded once the visitor has gone to another page'
   become('redundant');
   expect(worker.postMessage).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
+});
+
+test('the files of a version that is still downloading are fetched side by side', async () => {
+  const { worker } = version('installing');
+  browser({ installing: Object.assign(worker, { scriptURL: 'https://example.test/app/sw.js' }) });
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (url: string | URL) => {
+    asked.push(String(url));
+    if (asked.length === 2) throw new TypeError('offline'); // one file failing does not stop the others
+    return new Response('precache([{url:"index.html",revision:"1"},{url:"assets/a-1.js",revision:null}])');
+  });
+  await applyUpdate();
+  await vi.waitFor(() => expect(asked).toEqual(['https://example.test/app/sw.js', 'https://example.test/app/index.html', 'https://example.test/app/assets/a-1.js']));
+});
+
+test('no new data is asked for while the new version takes over, until the visitor goes to another page', async () => {
+  vi.useFakeTimers();
+  try {
+    browser({ installing: version('installing').worker });
+    let here = true;
+    const asked = vi.fn();
+    await applyUpdate(() => here);
+    void new RateLimiter(10, 10).acquire().then(asked);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked).not.toHaveBeenCalled();
+    here = false;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(asked).toHaveBeenCalledOnce();
+    // An update that hangs gives the page its data back.
+    here = true;
+    await applyUpdate(() => here);
+    const later = vi.fn();
+    void new RateLimiter(10, 10).acquire().then(later);
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(later).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(later).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('the page updates itself once, only when online and the single open tab', async () => {
