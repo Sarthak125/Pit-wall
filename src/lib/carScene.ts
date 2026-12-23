@@ -4,7 +4,7 @@
  */
 import {
   Box3, CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
-  PMREMGenerator, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
+  PMREMGenerator, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
 import type { CarPaint } from './carPaint';
-import type { CarPart } from './carParts';
+import { partOf, type CarPart } from './carParts';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top';
@@ -20,6 +20,8 @@ export type CarView = 'front' | 'side' | 'rear' | 'top';
 export interface CarScene {
   paint: (paint: CarPaint, number: string) => void;
   explode: (on: boolean) => void;
+  /** Straight mode: the flaps on both wings lie flatter. */
+  flaps: (open: boolean) => void;
   select: (part: CarPart | null) => void;
   view: (v: CarView) => void;
   /** The colour of the band on the tyres. */
@@ -39,15 +41,12 @@ const CENTRE = new Vector3(0.1, 0.4, 0);
 const SWEEP = 1.7;
 const SWEEP_MS = 4800;
 
-/** The site's name for a model object: the four wheels are one part, and the numbers belong to the nose and engine cover. */
-const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o === 'number_side' ? 'engine_cover' : o) as CarPart;
-
 type Shade = Exclude<keyof CarPaint, 'pattern' | 'number' | 'coverNumber'>;
 
 /** The painted body objects, as the patterns count them (see PATTERN_GLSL). */
 const SHELL: Record<string, number> = { nose: 0, monocoque: 0, engine_cover: 1, sidepods: 2, front_wing: 3, rear_wing: 3, halo: 3 };
-/** Which paint a surface takes, or nothing for bare carbon, tyres, the helmet and other parts that never change. */
-function paintFor(object: string, material: string): Shade | undefined {
+/** Which paint a surface of a part takes, or nothing for bare carbon, tyres, the helmet and other parts that never change. */
+function paintFor(object: CarPart, material: string): Shade | undefined {
   if (object === 'halo') return 'halo';
   if (material === 'team') return object === 'front_wing' ? 'wing' : object === 'rear_wing' ? 'tail' : SHELL[object] !== undefined || object === 'driver' ? 'main' : 'trim';
   if (SHELL[object] < 3 && material === 'body') return 'body';
@@ -99,18 +98,21 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   // Black parts would vanish against the dark page when shown on their own, so they turn grey then.
   const lit = new Map<Material, Material>();
   const parts = gltf.scene.children.map((object) => {
+    const name = partOf(object.name);
     const [x, y, z] = object.userData.explode as [number, number, number];
+    const h = object.userData.hinge as number[] | undefined;
+    const hinge = h && { at: new Vector3(h[0], h[2], -h[1]), axis: new Vector3(h[3], h[5], -h[4]), angle: (-h[6] * Math.PI) / 180, home: object.quaternion.clone() };
     const meshes: { mesh: Mesh; material: Material }[] = [];
     object.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       let material = o.material as MeshStandardMaterial;
-      const as = paintFor(object.name, material.name);
+      const as = paintFor(name, material.name);
       if (as) {
         material = material.clone();
         material.metalness = 0;
         material.defines = { ...material.defines, uPattern: 0 };
         painted.push({ material, as });
-        const place = SHELL[object.name];
+        const place = SHELL[name];
         if (place !== undefined) {
           // Where the mesh sits on the car in one piece, so the pattern stays with it when the car is pulled apart.
           const own = { uCar: { value: o.matrixWorld.clone() }, uKind: { value: as === 'body' ? 0 : as === 'stripe' ? 2 : 1 }, uPart: { value: place } };
@@ -126,7 +128,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       // Bare carbon mirrors the bright studio and turns silver without this.
       if (material.name === 'carbon' && !as) Object.assign(material, { color: new Color('#101318'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
       // The thin wing flaps are too curved for glossy lacquer: it breaks up into bright patches.
-      if (object.name === 'front_wing' && (as || material.name === 'body')) {
+      if (name === 'front_wing' && (as || material.name === 'body')) {
         if (!as) o.material = material = material.clone();
         Object.assign(material, { roughness: 0.7, metalness: 0, clearcoat: 0, specularIntensity: 0.4 });
         materials.add(material);
@@ -144,7 +146,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     // Blender's axes (Z up) to three's (Y up).
     const { min, max } = new Box3().setFromObject(object);
     const corners = [min.x, max.x].flatMap((cx) => [min.y, max.y].flatMap((cy) => [min.z, max.z].map((cz) => new Vector3(cx, cy, cz))));
-    return { object, name: partOf(object.name), home: object.position.clone(), away: new Vector3(x, z, -y), corners, meshes };
+    return { object, name, hinge, home: object.position.clone(), away: new Vector3(x, z, -y), corners, meshes };
   });
 
   // A soft shadow under the car.
@@ -193,6 +195,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   let apart = 0;
   let apartTo = 0;
+  let open = 0;
+  let openTo = 0;
   let turnTo: Vector3 | null = null;
   let frame = 0;
   /** How much of the opening turn is left, 1 to 0. It starts with the first paint, and any touch ends it. */
@@ -240,8 +244,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const elapsed = last ? now - last : 16;
     const step = calm.matches ? 1 : Math.min(1, elapsed / 180);
     last = now;
-    if (apart !== apartTo) {
-      apart = Math.abs(apartTo - apart) < 0.002 ? apartTo : apart + (apartTo - apart) * step;
+    if (apart !== apartTo || open !== openTo) {
+      const near = (a: number, to: number) => (Math.abs(to - a) < 0.002 ? to : a + (to - a) * step);
+      apart = near(apart, apartTo);
+      open = near(open, openTo);
       place();
     }
     if (turnTo) {
@@ -268,12 +274,20 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     renderer.render(scene, camera);
-    if (moving || sweep || turnTo || apart !== apartTo) invalidate();
+    if (moving || sweep || turnTo || apart !== apartTo || open !== openTo) invalidate();
     else last = 0;
   }
 
   function place() {
-    for (const p of parts) p.object.position.copy(p.home).addScaledVector(p.away, apart);
+    for (const { object, home, away, hinge } of parts) {
+      object.position.copy(home);
+      if (hinge) {
+        const turn = new Quaternion().setFromAxisAngle(hinge.axis, hinge.angle * open);
+        object.position.sub(hinge.at).applyQuaternion(turn).add(hinge.at);
+        object.quaternion.copy(turn).multiply(hinge.home);
+      }
+      object.position.addScaledVector(away, apart);
+    }
     shadow.position.y = 0.005 - 0.6 * apart;
   }
 
@@ -351,6 +365,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       invalidate();
     },
     explode(on) { if (on) sweep = 0; apartTo = on ? 1 : 0; invalidate(); },
+    flaps(on) { openTo = on ? 1 : 0; invalidate(); },
     select(part) {
       if (part) sweep = 0;
       look.uLift.value = !!part;

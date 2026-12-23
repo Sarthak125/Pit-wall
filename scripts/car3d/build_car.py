@@ -457,12 +457,22 @@ def floor():
     return part('floor', *bits)
 
 
+def flap_part(name, degrees, right, left, *obs):
+    """A flap that lies flatter on straights: it turns by `degrees` around the line from its right to its left end."""
+    ob = part(name, *obs)
+    ob['hinge'] = [*right, *(Vector(left) - Vector(right)).normalized(), degrees]  # read by the site, in Blender's axes
+    return ob
+
+
 def front_wing():
     # The outer half of the wing drops towards the middle, where it hangs from the nose.
     main = wing(sym([(0, 2.86, 0.135, 0.30, 2), (0.14, 2.86, 0.133, 0.30, 2), (0.30, 2.84, 0.112, 0.32, 3), (0.60, 2.79, 0.108, 0.31, 5), (0.86, 2.72, 0.118, 0.27, 6)]), ['carbon'])
     flap = wing([(0.13, 2.60, 0.165, 0.17, 12), (0.32, 2.575, 0.160, 0.20, 20), (0.60, 2.53, 0.165, 0.20, 24), (0.85, 2.475, 0.175, 0.17, 22)], ['team'], camber=0.07, thick=0.09)
     top = wing([(0.20, 2.45, 0.215, 0.11, 24), (0.34, 2.425, 0.238, 0.14, 34), (0.60, 2.375, 0.255, 0.14, 38), (0.845, 2.335, 0.247, 0.11, 34)], ['body'], camber=0.06, thick=0.09)
-    bits = [main, flap, mirror(flap), top, mirror(top)]
+    # The two flaps on each side turn together around the front edge of the lower one.
+    flap_part('front_flap_r', 22, (2.475, -0.85, 0.175), (2.60, -0.13, 0.165), mirror(flap), mirror(top))
+    flap_part('front_flap_l', 22, (2.60, 0.13, 0.165), (2.475, 0.85, 0.175), flap, top)
+    bits = [main]
     for s in (1, -1):
         bits += [
             plate(rounded([(2.78, 0.065), (2.72, 0.165), (2.46, 0.315), (2.20, 0.325), (2.17, 0.065)], 0.045), 'y', s * 0.868, 0.013, 'team'),
@@ -474,7 +484,9 @@ def front_wing():
 def rear_wing():
     main = wing(sym([(0, -2.02, 0.812, 0.31, 7), (0.25, -2.02, 0.815, 0.31, 7), (0.485, -2.02, 0.835, 0.29, 7)]), ['carbon'], camber=0.11)
     flap = wing(sym([(0, -2.285, 0.885, 0.20, 32), (0.25, -2.285, 0.886, 0.20, 32), (0.485, -2.285, 0.896, 0.18, 30)]), ['team'], camber=0.07)
-    bits = [main, flap]
+    # It turns around its rear edge, so the front edge lifts.
+    flap_part('rear_flap', 28, (-2.455, -0.485, 0.991), (-2.455, 0.485, 0.991), flap)
+    bits = [main]
     for s in (1, -1):
         bits.append(plate(rounded([(-1.95, 0.94), (-1.98, 0.74), (-2.10, 0.60), (-2.17, 0.47), (-2.34, 0.47), (-2.39, 0.62), (-2.48, 0.76), (-2.50, 1.000), (-2.22, 1.000)], 0.06), 'y', s * 0.492, 0.013, 'team'))
         bits.append(plate([(-2.05, 0.955), (-2.44, 0.985), (-2.44, 0.968), (-2.05, 0.938)], 'y', s * 0.500, 0.004, 'white', 0))
@@ -558,12 +570,13 @@ def build():
         wheel(name, x, s, w)
 
 
-# How far each part moves in the exploded view.
+# How far each part moves in the exploded view. A flap moves with its wing.
 EXPLODE = {
     'nose': (0.50, 0, 0.10), 'front_wing': (0.80, 0, -0.12), 'halo': (0.10, 0, 0.75), 'driver': (0.05, 0, 0.42), 'engine_cover': (-0.25, 0, 0.80),
     'floor': (0, 0, -0.55), 'rear_wing': (-0.80, 0, 0.30), 'power_unit': (-0.35, 0, 0.18), 'battery': (0.05, 0, 0.62), 'suspension': (0, 0, 0),
     'wheel_fl': (0.10, 0.55, 0), 'wheel_fr': (0.10, -0.55, 0), 'wheel_rl': (-0.10, 0.55, 0), 'wheel_rr': (-0.10, -0.55, 0), 'monocoque': (0.10, 0, 0.08), 'sidepods': (0, 0, 0),
 }
+EXPLODE |= {'front_flap_l': EXPLODE['front_wing'], 'front_flap_r': EXPLODE['front_wing'], 'rear_flap': EXPLODE['rear_wing']}
 
 
 def number_panel():

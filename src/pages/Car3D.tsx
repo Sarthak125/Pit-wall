@@ -28,7 +28,8 @@ export function Car3D() {
   const code = param || fav?.code || list[0]?.Driver.code || '';
   const me = list.find((d) => d.Driver.code === code);
   const team = me?.Constructors.at(-1);
-  const paint = carPaint(table?.offseason?.shown ?? table?.season, team?.constructorId, teamColour(team?.constructorId));
+  const year = table?.offseason?.shown ?? table?.season;
+  const paint = carPaint(year, team?.constructorId, teamColour(team?.constructorId));
   const paintKey = JSON.stringify(paint);
   // The number raced with. A champion's can differ from their own number, so that one is used only when the results have none.
   const raced = results?.flatMap((r) => r.Results ?? []).findLast((r) => r.Driver.code === code)?.number;
@@ -45,6 +46,10 @@ export function Car3D() {
   const [car, setCar] = useState<CarScene | null>(null);
   const [failed, setFailed] = useState<'graphics' | 'files' | 'reloading' | null>(null);
   const [apart, setApart] = useState(false);
+  const [open, setOpen] = useState(false);
+  // Until 2025 the front wing did not move, and the rear flap had its own rules (DRS).
+  const movable = Number(year) >= 2026;
+  const straight = open && movable;
   const [tyres, setTyres] = useState<keyof typeof TYRES>('SOFT');
   const [part, setPart] = useState<CarPart | null>(null);
   const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
@@ -73,6 +78,7 @@ export function Car3D() {
   useEffect(() => car?.paint(JSON.parse(paintKey) as CarPaint, number), [car, paintKey, number]);
   useEffect(() => car?.tyres(TYRES[tyres]), [car, tyres]);
   useEffect(() => car?.explode(apart), [car, apart]);
+  useEffect(() => car?.flaps(straight), [car, straight]);
   useEffect(() => {
     car?.select(part);
     // On a phone the parts are one row: bring the picked one into it (not scrollIntoView, which can move the page too).
@@ -121,10 +127,14 @@ export function Car3D() {
           {PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
         </div>
         <div role="status" className="car3d-text">
-          {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></> : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
+          {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></>
+            : straight ? <><h2>Straight mode</h2><p>The flaps on both wings lie flatter, so the air slows the car less and it goes faster. Drivers can use this on the straights marked for it. For corners the flaps close again, to press the car onto the track.</p></>
+            : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
         </div>
         <div className="car3d-bar">
           <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => setApart(!apart)}>{apart ? 'Put it together' : 'Pull it apart'}</button>
+          {/* A picked part hides the rest of the car, the wings included. */}
+          {movable && <button className="btn" aria-pressed={open} disabled={!car} onClick={() => { setOpen(!open); setPart(null); }}>{open ? 'Close the flaps' : 'Open the flaps'}</button>}
           <select className="select" aria-label="Tyres" value={tyres} disabled={!car} onChange={(e) => setTyres(e.target.value as keyof typeof TYRES)}>
             {(Object.keys(TYRES) as (keyof typeof TYRES)[]).map((t) => <option key={t} value={t}>{TYRE[t].name} tyres</option>)}
           </select>

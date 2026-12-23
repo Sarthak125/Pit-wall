@@ -1363,6 +1363,26 @@ test('the tyre dropdown changes the band on the tyres', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the flaps on the 3D car open and close, with a word on why', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car stands still and the flaps move at once
+  await page.goto('#/car/HAM');
+  const stage = page.locator('.car3d-stage');
+  const picture = async () => (await stage.screenshot()).toString('base64');
+  await page.getByRole('button', { name: 'Halo' }).click({ timeout: 40_000 });
+  await page.getByRole('button', { name: 'Open the flaps' }).click();
+  // The whole car again, because the picked part hid the wings.
+  await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Straight mode' })).toBeVisible();
+  await page.mouse.move(0, 0);
+  const open = await picture();
+  await page.getByRole('button', { name: 'Close the flaps' }).click();
+  await expect(page.getByRole('heading', { name: 'Straight mode' })).toHaveCount(0);
+  await expect.poll(picture).not.toBe(open);
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D car fills its area, in the middle and in its true shape', async ({ page }) => {
   await setUp(page);
   // Without this the picture is empty by the time the test reads it.
