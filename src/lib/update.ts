@@ -14,15 +14,59 @@ export function onUpdate(l: Listener): () => void {
   return () => listeners.delete(l);
 }
 
-/** Loads the page again in the newest version, first waiting for it to download if it has to. */
-export async function applyUpdate() {
-  const reload = () => window.location.reload();
+/** One per tab, for asking and answering: a channel never hears its own messages. */
+let tabs: BroadcastChannel | undefined;
+
+/** Lets the other tabs know this one is open, when they ask. */
+export function answerOtherTabs() {
+  if (!('BroadcastChannel' in globalThis)) return;
+  const channel = tabs = new BroadcastChannel('pitwall-tabs');
+  channel.addEventListener('message', (e) => { if (e.data === 'who') channel.postMessage('here'); });
+}
+
+function otherTabOpen(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (!tabs) return resolve(true); // cannot tell, so assume there is one
+    const heard = (e: MessageEvent) => { if (e.data === 'here') resolve(true); };
+    tabs.addEventListener('message', heard);
+    tabs.postMessage('who');
+    setTimeout(() => { tabs!.removeEventListener('message', heard); resolve(false); }, 400);
+  });
+}
+
+const TRIED = 'pitwall:reloaded';
+
+/**
+ * Whether the page may load the newest version without asking. Only once until `loadedFine`, so it can never go round in
+ * circles, and only as the single open tab: a new version reloads the others too, and one may hold a half-written message.
+ */
+export async function mayUpdateItself(): Promise<boolean> {
+  if (!navigator.onLine || (await otherTabOpen())) return false;
+  try {
+    if (sessionStorage.getItem(TRIED)) return false;
+    sessionStorage.setItem(TRIED, '1');
+    return true;
+  } catch {
+    return false; // storage is blocked, so a second try could not be told from the first
+  }
+}
+
+export function loadedFine() {
+  try { sessionStorage.removeItem(TRIED); } catch { /* storage is blocked: nothing was saved */ }
+}
+
+/**
+ * Loads the page again in the newest version, first waiting for it to download if it has to. Nothing happens once `wanted`
+ * says no, for example because the visitor has gone to another page meanwhile.
+ */
+export async function applyUpdate(wanted = () => true) {
+  const reload = () => { if (wanted()) window.location.reload(); };
   const reg = await navigator.serviceWorker?.getRegistration();
   if (!reg?.waiting && !reg?.installing) await reg?.update().catch(() => {}); // offline: nothing new to find
   const next = reg?.waiting ?? reg?.installing;
   if (!next) return reload();
   const follow = () => {
-    if (next.state === 'installed') next.postMessage({ type: 'SKIP_WAITING' });
+    if (next.state === 'installed' && wanted()) next.postMessage({ type: 'SKIP_WAITING' });
     // Redundant: the download failed, so the page is no better off waiting.
     else if (next.state === 'activated' || next.state === 'redundant') reload();
   };

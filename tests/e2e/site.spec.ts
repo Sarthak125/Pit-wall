@@ -1400,12 +1400,34 @@ test('the 3D car fills its area, in the middle and in its true shape', async ({ 
   await expect.poll(problems, { timeout: 40_000 }).toEqual([]);
 });
 
+test('a 3D car file that is gone after an update brings in the new version without a tap', async ({ page }) => {
+  await setUp(page);
+  await page.route(/assets\/carScene-/, (route) => route.fulfill({ status: 404 }), { times: 1 });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-stage canvas')).toBeVisible({ timeout: 40_000 });
+});
+
+test('with Pit Wall open in another tab, the 3D car asks before it reloads', async ({ page }) => {
+  await setUp(page);
+  const other = await page.context().newPage();
+  await setUp(other);
+  await other.goto('#/help');
+  await expect(other.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 40_000 });
+  let asked = 0;
+  await page.route(/assets\/carScene-/, (route) => { asked++; return route.fulfill({ status: 404 }); });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-stage').getByRole('button', { name: 'Reload' })).toBeVisible({ timeout: 40_000 });
+  expect(asked).toBe(1);
+});
+
 test('when the 3D car cannot load, the page says why and offers a way out', async ({ page }) => {
   await setUp(page);
-  // A saved older version asks for a file the last deploy removed.
-  await page.route(/assets\/carScene-/, (route) => route.fulfill({ status: 404 }));
+  // A saved older version asks for a file the last deploy removed. Reloading by itself, once, does not help here.
+  let asked = 0;
+  await page.route(/assets\/carScene-/, (route) => { asked++; return route.fulfill({ status: 404 }); });
   await page.goto('#/car/HAM');
   await expect(page.locator('.car3d-stage')).toContainText('may have been updated', { timeout: 40_000 });
+  expect(asked).toBe(2);
   await page.unroute(/assets\/carScene-/);
   await page.locator('.car3d-stage').getByRole('button', { name: 'Reload' }).click();
   await expect(page.locator('.car3d-stage canvas')).toBeVisible({ timeout: 40_000 });

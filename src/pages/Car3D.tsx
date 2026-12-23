@@ -9,7 +9,7 @@ import type { CarScene, CarView } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour, TYRE } from '../lib/teams';
-import { applyUpdate } from '../lib/update';
+import { applyUpdate, loadedFine, mayUpdateItself } from '../lib/update';
 
 const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 /** The tyre is black in both themes, so hard is always white here. */
@@ -56,11 +56,17 @@ export function Car3D() {
       .then((m) => (gone ? undefined : m.createCar(host.current!, pick)))
       .then((c) => {
         if (gone) c?.dispose();
-        else if (c) setCar(made = c);
+        else if (c) { setCar(made = c); loadedFine(); }
       })
-      .catch((e: unknown) => {
+      .catch(async (e: unknown) => {
         console.error('3D car', e);
-        if (!gone) setFailed(document.createElement('canvas').getContext('webgl2') ? 'files' : 'graphics');
+        if (gone) return;
+        if (!document.createElement('canvas').getContext('webgl2')) return setFailed('graphics');
+        // After a deploy, a saved older version asks for a file that is gone; only the new version can load the car.
+        const itself = await mayUpdateItself();
+        if (gone) return;
+        setFailed(itself ? 'reloading' : 'files');
+        if (itself) void applyUpdate(() => !gone);
       });
     return () => { gone = true; made?.dispose(); };
   }, []);
@@ -107,7 +113,6 @@ export function Car3D() {
               {failed === 'graphics' ? "The car can't be shown because 3D graphics are off in this browser. Restart the browser, or turn on graphics acceleration in its settings."
                 : failed === 'reloading' ? 'Getting the latest version of Pit Wall. This can take a minute on a slow connection.'
                 : failed ? 'The car could not load. Pit Wall may have been updated since your last visit, or your connection dropped.' : 'Loading the car…'}
-              {/* After a deploy, a saved older version asks for a file that is gone; only the new version can load the car. */}
               {failed === 'files' && <button className="btn primary" onClick={() => { setFailed('reloading'); void applyUpdate(); }}>Reload</button>}
             </p>
           )}

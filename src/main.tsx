@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
-import { announceUpdate } from './lib/update';
+import { announceUpdate, answerOtherTabs } from './lib/update';
 import { onLateData, onSlowChange, slowServers } from './api/http';
 import { startAccount } from './lib/account';
 import { startPush } from './lib/push';
@@ -55,6 +55,7 @@ registerSW({
   },
 });
 
+answerOtherTabs();
 startAccount();
 startPush();
 

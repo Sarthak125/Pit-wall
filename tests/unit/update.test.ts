@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { applyUpdate } from '../../src/lib/update';
+import { answerOtherTabs, applyUpdate, loadedFine, mayUpdateItself } from '../../src/lib/update';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,4 +51,43 @@ test('a download that fails ends the wait', async () => {
   await applyUpdate();
   become('redundant');
   expect(reload).toHaveBeenCalledOnce();
+});
+
+test('nothing is switched or reloaded once the visitor has gone to another page', async () => {
+  const { worker, become } = version('installing');
+  const reload = browser({ installing: worker });
+  let here = true;
+  await applyUpdate(() => here);
+  here = false;
+  become('installed');
+  become('redundant');
+  expect(worker.postMessage).not.toHaveBeenCalled();
+  expect(reload).not.toHaveBeenCalled();
+});
+
+test('the page updates itself once, only when online and the single open tab', async () => {
+  const saved = new Map<string, string>();
+  vi.stubGlobal('sessionStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => saved.set(k, v), removeItem: (k: string) => saved.delete(k) });
+  vi.stubGlobal('navigator', { onLine: true });
+  const open: { hear: (e: { data: string }) => void }[] = [];
+  vi.stubGlobal('BroadcastChannel', class {
+    heard = new Set<(e: { data: string }) => void>();
+    constructor() { open.push(this); }
+    hear(e: { data: string }) { this.heard.forEach((l) => l(e)); }
+    addEventListener(_: string, l: (e: { data: string }) => void) { this.heard.add(l); }
+    removeEventListener(_: string, l: (e: { data: string }) => void) { this.heard.delete(l); }
+    postMessage(data: string) { open.filter((c) => c !== this).forEach((c) => c.hear({ data })); }
+  });
+  answerOtherTabs();
+  expect(await mayUpdateItself()).toBe(true);
+  expect(await mayUpdateItself()).toBe(false); // it did not help, so not again
+  loadedFine();
+  expect(await mayUpdateItself()).toBe(true);
+  loadedFine();
+  vi.stubGlobal('navigator', { onLine: false });
+  expect(await mayUpdateItself()).toBe(false);
+  vi.stubGlobal('navigator', { onLine: true });
+  answerOtherTabs(); // a second tab
+  expect(await mayUpdateItself()).toBe(false);
+  expect(saved.size).toBe(0); // and that does not use up the one try
 });
