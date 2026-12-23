@@ -231,7 +231,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let sweep: number | null = null;
   let last = 0;
   let lastSeen = '';
-  let unchecked = 0;
+  let stillTimer = 0;
   let checked = 0;
   const invalidate = () => { frame ||= requestAnimationFrame(draw); };
 
@@ -245,13 +245,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     }
   }
   /** Finds out if the part of a name is behind another part from here. */
-  function checkHidden(n: (typeof names)[number]) {
+  function checkHidden(n: (typeof names)[number], still = false) {
     const way = n.point.clone().sub(camera.position);
     const hit = new Raycaster(camera.position, way.clone().normalize(), 0, way.length() - 0.1).intersectObjects(parts.map((p) => p.object))[0];
     let of: Object3D | null = hit?.object ?? null;
     while (of && of.parent !== gltf.scene) of = of.parent;
     const behind = !!of && partOf(of.name) !== n.name;
-    if (behind === n.behind) n.hidden = behind; // twice the same, or names blink when something thin passes in front
+    if (still || behind === n.behind) n.hidden = behind; // twice the same in a turn, or names blink when something thin passes in front
     n.behind = behind;
   }
   /** Puts each name by its part, clear of the others. Says whether any is still moving. */
@@ -369,15 +369,16 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     layer.hidden = !named;
     if (named) {
       aim();
-      // One name for each picture, because looking through the whole car takes a while. After the last move, all of them twice more.
+      // One name for each picture, because looking through the whole car takes a while. All of them once it stands still.
       const seen = camera.matrixWorld.toArray().join() + apart;
-      if (seen !== lastSeen) [lastSeen, unchecked] = [seen, names.length * 2];
-      if (unchecked) {
-        unchecked--;
+      if (seen !== lastSeen) {
+        lastSeen = seen;
         checked = (checked + 1) % names.length;
         checkHidden(names[checked]);
+        clearTimeout(stillTimer);
+        stillTimer = window.setTimeout(() => { for (const n of names) checkHidden(n, true); invalidate(); }, 150);
       }
-      busy = placeNames(step) || unchecked > 0 || busy;
+      busy = placeNames(step) || busy;
     }
     if (busy) invalidate();
     else last = 0;
@@ -503,6 +504,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       poolTexture.dispose();
       env.dispose();
       renderer.dispose();
+      clearTimeout(stillTimer);
       canvas.remove();
       layer.remove();
     },

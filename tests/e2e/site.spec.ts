@@ -1379,7 +1379,7 @@ test('the pulled-apart 3D car names its parts, and tapping a name picks the part
     const [box, ...rest] = all;
     return rest.length > 3 && rest.every((a, i) => a.left >= box.left && a.right <= box.right && a.top >= box.top && a.bottom <= box.bottom
       && rest.slice(i + 1).every((b) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom));
-  })).toBe(true);
+  }), { timeout: 20_000 }).toBe(true); // drawing is slow on a machine without a graphics card
   await page.locator('.car3d-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); // clear of the top bar
   const at = (await wing.boundingBox())!;
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
@@ -1404,7 +1404,7 @@ test('the flaps on the 3D car open and close, with a word on why', async ({ page
   const open = await picture();
   await page.getByRole('button', { name: 'Close the flaps' }).click();
   await expect(page.getByRole('heading', { name: 'Straight mode' })).toHaveCount(0);
-  await expect.poll(picture).not.toBe(open);
+  await expect.poll(picture, { timeout: 20_000 }).not.toBe(open); // slow without a graphics card
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
