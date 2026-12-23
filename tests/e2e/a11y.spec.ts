@@ -43,8 +43,11 @@ for (const theme of ['dark', 'light']) {
       if (tab) await page.getByRole('tab', { name: tab, exact: true }).click({ timeout: 40_000 });
       // The favourite team's strip comes in late, and its labels went unchecked when the page was read before it.
       if (name === 'Dashboard') await page.locator('.team-split').waitFor({ timeout: 40_000 });
-      // So do the tyre bars.
-      if (name === 'Live Timing') await page.locator('.strategy-stint span').first().waitFor({ timeout: 40_000 });
+      // So do the tyre bars, and the cars on the track map.
+      if (name === 'Live Timing') {
+        await page.locator('.strategy-stint span').first().waitFor({ timeout: 40_000 });
+        await page.locator('.tmap-car').first().waitFor({ timeout: 40_000 });
+      }
       // Let the data arrive and the page settle.
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1500);

@@ -273,7 +273,8 @@ export function LiveTrackMap({ session, live, drivers, messages, laps, favNum, t
       )}
       <div className="tmap-stage">
       {flagBanner && <div className={`tmap-banner ${flagBanner.tone}`} role="status">{flagBanner.text}</div>}
-      <svg viewBox={geo.viewBox} className="tmap-svg" role="img" aria-label={`Track map of ${session.circuit_short_name} with car positions`}>
+      {/* A group, not an image: screen readers skip whatever is inside an image, and the cars are links. */}
+      <svg viewBox={geo.viewBox} className="tmap-svg" role="group" aria-label={`Track map of ${session.circuit_short_name} with car positions`}>
         <path d={geo.path} className="tmap-edge" style={{ strokeWidth: sw * 2.2 }} />
         {showSectors && sectorPaths && !flags.red && !flags.neutralised ? (
           sectorPaths.map((sp, i) => <path key={i} d={sp.path} className={`tmap-sector s${i + 1}`} style={{ strokeWidth: sw }} />)
@@ -302,14 +303,14 @@ export function LiveTrackMap({ session, live, drivers, messages, laps, favNum, t
           </g>
         )}
         {geo.corners.map((c) => (
-          <g key={c.number} className="tmap-corner">
+          <g key={c.number} className="tmap-corner" aria-hidden="true">
             <circle cx={c.x} cy={c.y} r={r * 1.15} />
             <text x={c.x} y={c.y} style={{ fontSize: r * 1.15 }}>{c.number}</text>
           </g>
         ))}
         {showSectors &&
           sectorPaths?.map((sp, i) => (
-            <g key={`sl${i}`} className={`tmap-slabel s${i + 1}`}>
+            <g key={`sl${i}`} className={`tmap-slabel s${i + 1}`} aria-hidden="true">
               <rect x={sp.label.x - r * 1.5} y={sp.label.y - r * 0.85} width={r * 3} height={r * 1.7} rx={r * 0.4} />
               <text x={sp.label.x} y={sp.label.y} style={{ fontSize: r * 1.05 }}>S{i + 1}</text>
             </g>
