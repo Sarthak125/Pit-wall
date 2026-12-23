@@ -12,7 +12,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
 import type { CarPaint } from './carPaint';
-import { partOf, type CarPart } from './carParts';
+import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top';
@@ -40,6 +40,19 @@ const CENTRE = new Vector3(0.1, 0.4, 0);
 /** The turn when the page opens: from this far round (radians) to the front view, in this many milliseconds. */
 const SWEEP = 1.7;
 const SWEEP_MS = 4800;
+
+/**
+ * Where the name of each part points when the car is pulled apart, on the car in one piece. The last number counts from the
+ * middle outwards, to the side you are looking at. A small screen has room for only the first few.
+ */
+const NAMED: [CarPart, number, number, number][] = [
+  ['front_wing', 2.55, 0.17, 0.55], ['rear_wing', -2.25, 0.93, 0.3], ['engine_cover', -0.75, 0.88, 0], ['floor', -0.1, 0.07, 0.7],
+  ['wheels', 1.7, 0.7, 0.8], ['nose', 2.15, 0.47, 0], ['driver', 0.36, 0.86, 0], ['sidepods', -0.1, 0.59, 0.5], ['battery', -0.47, 0.24, 0],
+  ['halo', 0.6, 0.89, 0.24], ['power_unit', -1.1, 0.46, 0.1], ['monocoque', 1.15, 0.66, 0.05], ['suspension', 1.72, 0.42, 0.4],
+];
+type Box = { l: number; r: number; t: number; b: number };
+/** The height of a name with the gap below it, in pixels. */
+const NAME_ROW = 24;
 
 type Shade = Exclude<keyof CarPaint, 'pattern' | 'number' | 'coverNumber'>;
 
@@ -180,6 +193,21 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   shadow.rotation.x = -Math.PI / 2;
   scene.add(new Group().add(shadow));
 
+  // The names, drawn over the picture. The buttons under the car say the same, so screen readers skip these.
+  const layer = Object.assign(document.createElement('div'), { className: 'car3d-names' });
+  layer.setAttribute('aria-hidden', 'true');
+  const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  layer.append(lines);
+  host.append(layer);
+  const names = NAMED.map(([name, x, y, z]) => {
+    const text = Object.assign(document.createElement('span'), { textContent: CAR_PARTS[name][0] });
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    layer.append(text);
+    lines.append(line);
+    // `row` is how many rows above (below 0) or below its point the name sits, and `at` where it is on its way there.
+    return { name, x, y, z, text, line, point: new Vector3(), behind: false, hidden: false, row: -1, at: -1, box: null as Box | null };
+  });
+
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(CENTRE);
@@ -202,7 +230,67 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   /** How much of the opening turn is left, 1 to 0. It starts with the first paint, and any touch ends it. */
   let sweep: number | null = null;
   let last = 0;
+  let lastSeen = '';
+  let unchecked = 0;
+  let checked = 0;
   const invalidate = () => { frame ||= requestAnimationFrame(draw); };
+
+  let picked: CarPart | null = null;
+  /** The point each name belongs to, on the side of the car you are looking at. */
+  function aim() {
+    const side = camera.position.z < 0 ? -1 : 1;
+    for (const n of names) {
+      const owner = parts.find((p) => p.name === n.name && (n.name !== 'wheels' || p.object.name === (side < 0 ? 'wheel_fl' : 'wheel_fr')))!;
+      n.point.set(n.x, n.y, n.z * side).addScaledVector(owner.away, apart);
+    }
+  }
+  /** Finds out if the part of a name is behind another part from here. */
+  function checkHidden(n: (typeof names)[number]) {
+    const way = n.point.clone().sub(camera.position);
+    const hit = new Raycaster(camera.position, way.clone().normalize(), 0, way.length() - 0.1).intersectObjects(parts.map((p) => p.object))[0];
+    let of: Object3D | null = hit?.object ?? null;
+    while (of && of.parent !== gltf.scene) of = of.parent;
+    const behind = !!of && partOf(of.name) !== n.name;
+    if (behind === n.behind) n.hidden = behind; // twice the same, or names blink when something thin passes in front
+    n.behind = behind;
+  }
+  /** Puts each name by its part, clear of the others. Says whether any is still moving. */
+  function placeNames(step: number) {
+    const { clientWidth: w, clientHeight: h } = host;
+    const room = Math.round((w * h) / 18000);
+    const shown = names.filter((n) => (picked ? n.name === picked : !n.hidden)).slice(0, room);
+    const at = new Map(names.map((n) => { const v = n.point.clone().project(camera); return [n, [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]]; }));
+    let moving = false;
+    const taken: Box[] = [];
+    for (const n of names) {
+      const [x, y] = at.get(n)!;
+      const half = n.text.offsetWidth / 2;
+      const mid = Math.min(w - half - 4, Math.max(half + 4, x));
+      const spot = (row: number): Box => ({ l: mid - half - 3, r: mid + half + 3, t: y + (row - 0.5) * NAME_ROW, b: y + (row + 0.5) * NAME_ROW });
+      let best: number | undefined;
+      let least = Infinity;
+      for (const row of shown.includes(n) ? [-1, -2, 1, -3, 2, -4, 3] : []) {
+        const s = spot(row);
+        if (s.t < 2 || s.b > h - 2 || taken.some((o) => s.r > o.l && s.l < o.r && s.b > o.t && s.t < o.b)) continue;
+        const covers = shown.some((m) => { const [px, py] = at.get(m)!; return m !== n && px > s.l && px < s.r && py > s.t && py < s.b; });
+        // Close by, above rather than below, and off the other parts' points. Where it was counts too, so names do not jump about.
+        const cost = Math.abs(row) + (row > 0 ? 0.5 : 0) + (covers ? 1.5 : 0) - (row === n.row ? 1.2 : 0);
+        if (cost < least) [best, least] = [row, cost];
+      }
+      // A name without room fades away where it was, still following its part.
+      const off = best === undefined;
+      n.text.classList.toggle('off', off);
+      n.line.classList.toggle('off', off);
+      n.row = best ?? n.row;
+      if (!off) taken.push(spot(n.row));
+      n.at = Math.abs(n.row - n.at) < 0.02 ? n.row : n.at + (n.row - n.at) * step;
+      moving ||= n.at !== n.row;
+      n.box = off ? null : spot(n.at);
+      n.text.style.transform = `translate(${mid - half}px, ${spot(n.at).t + 2}px)`;
+      for (const [k, value] of [['x1', x], ['y1', y], ['x2', mid], ['y2', y + n.at * NAME_ROW]] as const) n.line.setAttribute(k, String(value));
+    }
+    return moving;
+  }
 
   /** The camera distance at which the car fills the picture, from where the camera is now. */
   let fit = 1;
@@ -274,7 +362,24 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     renderer.render(scene, camera);
-    if (moving || sweep || turnTo || apart !== apartTo || open !== openTo) invalidate();
+    let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo;
+    // The names appear as the car comes apart.
+    const named = Math.max(0, (apart - 0.6) / 0.4);
+    layer.style.opacity = String(named);
+    layer.hidden = !named;
+    if (named) {
+      aim();
+      // One name for each picture, because looking through the whole car takes a while. After the last move, all of them twice more.
+      const seen = camera.matrixWorld.toArray().join() + apart;
+      if (seen !== lastSeen) [lastSeen, unchecked] = [seen, names.length * 2];
+      if (unchecked) {
+        unchecked--;
+        checked = (checked + 1) % names.length;
+        checkHidden(names[checked]);
+      }
+      busy = placeNames(step) || unchecked > 0 || busy;
+    }
+    if (busy) invalidate();
     else last = 0;
   }
 
@@ -313,8 +418,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const release = (e: PointerEvent) => {
     if (!down || !e.isPrimary || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
     const r = canvas.getBoundingClientRect();
+    // From 0 to 1, because the page is zoomed on wide screens and the names are placed in unzoomed pixels.
+    const [fx, fy] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+    const [x, y] = [fx * host.clientWidth, fy * host.clientHeight];
+    const named = names.find(({ box }) => apart && box && x > box.l && x < box.r && y > box.t && y < box.b);
+    if (named) return onPick(named.name);
     const ray = new Raycaster();
-    ray.setFromCamera(new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    ray.setFromCamera(new Vector2(fx * 2 - 1, 1 - fy * 2), camera);
     let hit: Object3D | null = ray.intersectObjects(parts.map((p) => p.object))[0]?.object ?? null;
     while (hit && hit.parent !== gltf.scene) hit = hit.parent;
     onPick(hit ? partOf(hit.name) : null);
@@ -368,6 +478,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     flaps(on) { openTo = on ? 1 : 0; invalidate(); },
     select(part) {
       if (part) sweep = 0;
+      picked = part;
       look.uLift.value = !!part;
       for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
       invalidate();
@@ -393,6 +504,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       env.dispose();
       renderer.dispose();
       canvas.remove();
+      layer.remove();
     },
   };
 }

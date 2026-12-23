@@ -1363,6 +1363,32 @@ test('the tyre dropdown changes the band on the tyres', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the pulled-apart 3D car names its parts, and tapping a name picks the part', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car stands still and comes apart at once
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-stage canvas')).toBeVisible({ timeout: 40_000 });
+  const names = page.locator('.car3d-names span:visible');
+  await expect(names).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pull it apart' }).click();
+  const wing = names.filter({ hasText: 'Rear wing' });
+  await expect(wing).toBeVisible();
+  // Names never cover each other or leave the picture.
+  await expect.poll(() => page.locator('.car3d-names').evaluate((layer) => {
+    const all = [layer, ...layer.querySelectorAll('span:not(.off)')].map((e) => e.getBoundingClientRect());
+    const [box, ...rest] = all;
+    return rest.length > 3 && rest.every((a, i) => a.left >= box.left && a.right <= box.right && a.top >= box.top && a.bottom <= box.bottom
+      && rest.slice(i + 1).every((b) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom));
+  })).toBe(true);
+  await page.locator('.car3d-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); // clear of the top bar
+  const at = (await wing.boundingBox())!;
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+  await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveText('Rear wing');
+  await expect(names).toHaveText(['Rear wing']);
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test('the flaps on the 3D car open and close, with a word on why', async ({ page }) => {
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car stands still and the flaps move at once
