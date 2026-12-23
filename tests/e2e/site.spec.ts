@@ -1319,6 +1319,16 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
+test('every team page links to its own car in 3D', async ({ page }) => {
+  await setUp(page);
+  // Red Bull and Racing Bulls swapped a driver during the season, so the link must follow who races there now.
+  for (const [id, name] of [['ferrari', 'Ferrari'], ['red_bull', 'Red Bull'], ['rb', 'Racing Bulls']]) {
+    await page.goto(`#/team/${id}`);
+    await page.getByRole('link', { name: 'See the car in 3D' }).click({ timeout: 40_000 });
+    await expect(page.locator('.car3d-head')).toContainText(`${name} ·`, { timeout: 40_000 });
+  }
+});
+
 test('the 3D car fills its area, in the middle and in its true shape', async ({ page }) => {
   await setUp(page);
   // Without this the picture is empty by the time the test reads it.

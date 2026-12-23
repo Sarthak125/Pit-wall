@@ -14,7 +14,7 @@ import { useNow } from '../hooks/usePoll';
 import { useConstructorStandings, useDriverStandings, useLatestSessions, useResults, useSchedule } from '../hooks/useSeason';
 import { isClassified } from '../lib/driverStats';
 import { raceStart } from '../lib/format';
-import { href, raceHref, useRouteParam } from '../lib/router';
+import { carHref, href, raceHref, useRouteParam } from '../lib/router';
 import { setFavoriteTeam, useSettings } from '../lib/settings';
 import { teamColour } from '../lib/teams';
 import { TEAM_CAR_SOURCE, teamCar } from '../lib/teamCars';
@@ -148,6 +148,8 @@ function TeamProfile({ team, season, isFav = true }: { team: FavouriteTeam; seas
   ];
   const seasonLabel = schedule.data?.[0]?.season ?? (season === 'current' ? String(new Date().getFullYear()) : season);
   const car = teamCar(results.data?.races[0]?.season, team.id);
+  // The 3D car is shown per driver, in the team they raced for last: the best placed one who is still here.
+  const carDriver = drivers.data?.standings.find((d) => d.Driver.code && d.Constructors.at(-1)?.constructorId === team.id)?.Driver.code;
 
   if (teams.error) return <ErrorBox error={teams.error} what="constructor standings" />;
   if (teams.isLoading) return <Loading rows={10} />;
@@ -172,6 +174,7 @@ function TeamProfile({ team, season, isFav = true }: { team: FavouriteTeam; seas
               {car.car} · {car.engine} power unit · <a href={TEAM_CAR_SOURCE} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>formula1.com</a>
             </div>
           )}
+          {carDriver && <a className="link" href={carHref(carDriver)} style={{ display: 'inline-block', marginTop: 8 }}>See the car in 3D →</a>}
         </div>
         {me && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
