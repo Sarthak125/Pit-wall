@@ -1505,6 +1505,7 @@ html { zoom: 1.1; }
 .car3d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .car3d-head h1 { margin: 0; }
 .car3d-head p { margin: 6px 0 0; }
+.car3d-pick { display: flex; flex-wrap: wrap; gap: 12px; }
 .car3d { padding: 0; overflow: hidden; }
 .car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
 .car3d-stage:active { cursor: grabbing; }
@@ -1526,7 +1527,9 @@ html { zoom: 1.1; }
 }
 @media (max-width: 599px) {
   .car3d-head { align-items: center; gap: 4px 12px; }
-  .car3d-head > div { display: contents; }
+  .car3d-head > div:first-child { display: contents; }
+  .car3d-pick { width: 100%; flex-wrap: nowrap; gap: 8px; }
+  .car3d-pick > *, .car3d-pick .select { flex: 1; min-width: 0; }
   .car3d-head h1 { width: 100%; }
   .car3d-head p { flex: 1; margin: 0; }
   .car3d-head .field-label { display: none; }

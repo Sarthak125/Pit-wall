@@ -32,6 +32,12 @@ export function Car3D() {
   const raced = results?.flatMap((r) => r.Results ?? []).findLast((r) => r.Driver.code === code)?.number;
   const number = raced ?? (results && me?.Driver.permanentNumber) ?? '';
 
+  // One entry per team, for the best placed driver who raced for it last. In A to Z order, so it gives no standings away.
+  const teams = (table?.standings ?? [])
+    .flatMap((d) => { const t = d.Constructors.at(-1); return t && d.Driver.code ? [{ id: t.constructorId, name: t.name, code: d.Driver.code }] : []; })
+    .filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i)
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   const host = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
@@ -71,13 +77,23 @@ export function Car3D() {
           <h1>{me ? `${me.Driver.familyName}'s car in 3D` : 'The car in 3D'}</h1>
           <p className="muted">{team ? <>{team.name}{number && ` · #${number}`} · <a className="link" href={driverHref(code)}>Driver page</a></> : standings.isLoading ? 'Loading the drivers…' : 'Pick a driver'}</p>
         </div>
-        <label className="field">
-          <span className="field-label">Driver</span>
-          <select className="select" aria-label="Driver" value={me ? code : ''} onChange={(e) => { window.location.hash = carHref(e.target.value); }}>
-            {!me && <option value="">Choose</option>}
-            {list.filter((d) => d.Driver.code).map((d) => <option key={d.Driver.driverId} value={d.Driver.code}>{d.Driver.givenName} {d.Driver.familyName}</option>)}
-          </select>
-        </label>
+        <div className="car3d-pick">
+          <label className="field">
+            <span className="field-label">Team</span>
+            {/* A picked part hides the rest of the car, paint included, so another team starts with the whole car. */}
+            <select className="select" aria-label="Team" value={teams.find((t) => t.id === team?.constructorId)?.code ?? ''} onChange={(e) => { window.location.hash = carHref(e.target.value); setPart(null); }}>
+              {!team && <option value="">Choose</option>}
+              {teams.map((t) => <option key={t.id} value={t.code}>{t.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span className="field-label">Driver</span>
+            <select className="select" aria-label="Driver" value={me ? code : ''} onChange={(e) => { window.location.hash = carHref(e.target.value); }}>
+              {!me && <option value="">Choose</option>}
+              {list.filter((d) => d.Driver.code).map((d) => <option key={d.Driver.driverId} value={d.Driver.code}>{d.Driver.givenName} {d.Driver.familyName}</option>)}
+            </select>
+          </label>
+        </div>
       </div>
       {standings.error && <ErrorBox error={standings.error} what="the drivers" />}
       <section className="card car3d" aria-label="3D car">

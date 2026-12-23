@@ -1329,6 +1329,24 @@ test('every team page links to its own car in 3D', async ({ page }) => {
   }
 });
 
+test('the team dropdown switches the 3D car to another team', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.goto('#/car/HAM');
+  const team = page.getByLabel('Team', { exact: true });
+  await expect(team.locator('option')).toHaveCount(11, { timeout: 40_000 });
+  await expect(team.locator('option:checked')).toHaveText('Ferrari');
+  await page.getByRole('button', { name: 'Floor' }).click({ timeout: 40_000 });
+  await team.selectOption('Cadillac');
+  await expect(page.locator('.car3d-head')).toContainText('Cadillac ·');
+  // The whole car again, not only the part picked before.
+  await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveCount(0);
+  // The two dropdowns follow each other.
+  await page.getByLabel('Driver', { exact: true }).selectOption('VER');
+  await expect(team.locator('option:checked')).toHaveText('Red Bull');
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D car fills its area, in the middle and in its true shape', async ({ page }) => {
   await setUp(page);
   // Without this the picture is empty by the time the test reads it.
