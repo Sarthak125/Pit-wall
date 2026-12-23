@@ -1331,6 +1331,7 @@ test('every team page links to its own car in 3D', async ({ page }) => {
 
 test('the team dropdown switches the 3D car to another team', async ({ page }) => {
   const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the opening turn is heavy on a machine without a graphics card
   await page.goto('#/car/HAM');
   const team = page.getByLabel('Team', { exact: true });
   await expect(team.locator('option')).toHaveCount(11, { timeout: 40_000 });
@@ -1358,7 +1359,7 @@ test('the tyre dropdown changes the band on the tyres', async ({ page }) => {
   const picture = async () => (await stage.screenshot()).toString('base64');
   const soft = await picture();
   await tyres.selectOption('Medium tyres');
-  await expect.poll(picture).not.toBe(soft);
+  await expect.poll(picture, { timeout: 20_000 }).not.toBe(soft); // slow without a graphics card
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -1372,19 +1373,19 @@ test('the pulled-apart 3D car names its parts, and tapping a name picks the part
   await expect(names).toHaveCount(0);
   await page.getByRole('button', { name: 'Pull it apart' }).click();
   const wing = names.filter({ hasText: 'Rear wing' });
-  await expect(wing).toBeVisible();
+  await expect(wing).toBeVisible({ timeout: 20_000 }); // drawing is slow on a machine without a graphics card
   // Names never cover each other or leave the picture.
   await expect.poll(() => page.locator('.car3d-names').evaluate((layer) => {
     const all = [layer, ...layer.querySelectorAll('span:not(.off)')].map((e) => e.getBoundingClientRect());
     const [box, ...rest] = all;
     return rest.length > 3 && rest.every((a, i) => a.left >= box.left && a.right <= box.right && a.top >= box.top && a.bottom <= box.bottom
       && rest.slice(i + 1).every((b) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom));
-  }), { timeout: 20_000 }).toBe(true); // drawing is slow on a machine without a graphics card
+  }), { timeout: 20_000 }).toBe(true);
   await page.locator('.car3d-stage').evaluate((e) => e.scrollIntoView({ block: 'center' })); // clear of the top bar
   const at = (await wing.boundingBox())!;
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveText('Rear wing');
-  await expect(names).toHaveText(['Rear wing']);
+  await expect(names).toHaveText(['Rear wing'], { timeout: 20_000 });
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

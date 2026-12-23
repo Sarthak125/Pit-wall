@@ -194,7 +194,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   scene.add(new Group().add(shadow));
 
   // The names, drawn over the picture. The buttons under the car say the same, so screen readers skip these.
-  const layer = Object.assign(document.createElement('div'), { className: 'car3d-names' });
+  const layer = Object.assign(document.createElement('div'), { className: 'car3d-names', hidden: true });
   layer.setAttribute('aria-hidden', 'true');
   const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   layer.append(lines);
