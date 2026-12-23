@@ -1347,6 +1347,22 @@ test('the team dropdown switches the 3D car to another team', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test('the tyre dropdown changes the band on the tyres', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car stands still
+  await page.goto('#/car/HAM');
+  const tyres = page.getByLabel('Tyres', { exact: true });
+  await expect(tyres).toBeEnabled({ timeout: 40_000 });
+  await expect(tyres.locator('option')).toHaveText(['Soft tyres', 'Medium tyres', 'Hard tyres']);
+  const stage = page.locator('.car3d-stage');
+  const picture = async () => (await stage.screenshot()).toString('base64');
+  const soft = await picture();
+  await tyres.selectOption('Medium tyres');
+  await expect.poll(picture).not.toBe(soft);
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D car fills its area, in the middle and in its true shape', async ({ page }) => {
   await setUp(page);
   // Without this the picture is empty by the time the test reads it.

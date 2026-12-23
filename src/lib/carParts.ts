@@ -3,7 +3,7 @@ export const CAR_PARTS = {
   front_wing: ['Front wing', 'The first part to meet the air. It presses the front tyres onto the track and steers the air around the rest of the car.'],
   nose: ['Nose', 'Holds the front wing, and is built to crumple and soak up the energy of a frontal crash.'],
   suspension: ['Suspension', 'The arms that join the wheels to the car. They keep the tyres flat on the road over bumps and kerbs, and through corners.'],
-  wheels: ['Wheels and tyres', 'The only parts that touch the track. The brakes sit inside the wheels. The rears are wider because they put the power down.'],
+  wheels: ['Wheels and tyres', 'The only parts that touch the track. The brakes sit inside the wheels. The rears are wider because they put the power down. The coloured band shows the tyre: red is soft, yellow is medium and white is hard.'],
   monocoque: ['Survival cell', 'The very strong carbon fibre shell the driver sits in. The nose bolts to its front and the engine to its back.'],
   halo: ['Halo', 'The titanium bar around the cockpit. It protects the driver’s head from large objects and from other cars.'],
   driver: ['Driver', 'The helmet is tough, fire resistant and light, with a radio inside. Drivers also wear a neck support called HANS that is tethered to it.'],
@@ -12,7 +12,7 @@ export const CAR_PARTS = {
   battery: ['Battery', 'Stores energy saved under braking and gives it back as extra power. It sits low down inside the survival cell, behind the driver.'],
   power_unit: ['Power unit', 'A 1.6 litre turbocharged V6 petrol engine working together with an electric motor. The exhaust runs out at the back.'],
   engine_cover: ['Engine cover', 'The body over the engine. The opening above the driver’s head feeds air to the engine, and the fin steadies the car.'],
-  rear_wing: ['Rear wing', 'Presses the rear tyres down for grip in corners. Its flap can open on straights to cut drag and gain speed.'],
+  rear_wing: ['Rear wing', 'Presses the rear tyres down for grip in corners. Its flap can open on straights to cut drag and gain speed. The red light below it helps drivers behind see the car in the rain.'],
 } as const;
 
 export type CarPart = keyof typeof CAR_PARTS;

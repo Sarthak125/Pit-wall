@@ -65,8 +65,13 @@ M = {
     'battery': material('battery', 'F5C542', 0.4, 0.1, 0.4),
     'heat': material('heat', '8A5A3A', 0.35, 1.0),
     'pad': material('pad', '2C323B', 0.8),
+    'band': material('band', 'F2F2F2', 0.6),
+    'disc': material('disc', '6A6F77', 0.45, 0.6),
+    'light': material('light', 'FF2A1F', 0.4),
+    'number_side': material('number_side', 'FFFFFF', 0.5),
     'screen': material('screen', '6FD3FF', 0.4),
 }
+M['dark'].node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.08  # openings: almost no shine
 
 PARTS = {}
 
@@ -369,16 +374,49 @@ def halo():
     return part('halo', hoop, other, pillar)
 
 
+def smooth(a, b, x):
+    t = max(0, min(1, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def on_surface(target, corner, along, across, lift, mat, n=10):
+    """A thin strip lying on the top of a body: lift is its height above it at the front and at the back edge."""
+    c, a, b = Vector(corner), Vector(along), Vector(across)
+    verts = [(*(c + a * (i / 2) + b * (k / n)), 1.2) for i in range(3) for k in range(n + 1)]
+    w = n + 1
+    ob = mesh(verts, [(i * w + k, i * w + k + 1, (i + 1) * w + k + 1, (i + 1) * w + k) for i in range(2) for k in range(n)], [mat])
+    modify(ob, 'SHRINKWRAP', target=target, wrap_method='PROJECT', use_project_z=True, use_negative_direction=True, use_positive_direction=False)
+    for k, v in enumerate(ob.data.vertices):
+        v.co.z += lift[0] + (lift[1] - lift[0]) * (k // w) / 2
+    return ob
+
+
 def sidepods():
     keys = [
-        (0.52, 0.505, 0.470, 0.185, 0.115, 3.4, 0.25), (0.40, 0.510, 0.450, 0.208, 0.148, 3.4, 0.40), (0.10, 0.505, 0.385, 0.228, 0.225, 3.2, 0.58),
-        (-0.40, 0.470, 0.335, 0.240, 0.250, 3.0, 0.52), (-0.90, 0.390, 0.285, 0.222, 0.210, 2.8, 0.36), (-1.35, 0.275, 0.235, 0.165, 0.150, 2.6, 0.15), (-1.66, 0.190, 0.205, 0.095, 0.095, 2.5, 0)]
-    pod = loft(keys, ['team', 'body', 'white', 'carbon'], lambda x, a: 1 if a > 180 or a < 22 else 2 if a < 28 else 0, rings=70)
-    mouth = loft([(0.56, 0.505, 0.472, 0.166, 0.096, 3.4, 0.25), (0.28, 0.480, 0.460, 0.130, 0.075, 3.2, 0.2)], ['dark'], rings=6)
-    finish(pod), finish(mouth)
+        (0.52, 0.505, 0.496, 0.185, 0.088, 4.2, 0), (0.40, 0.510, 0.468, 0.208, 0.128, 3.8, 0), (0.10, 0.505, 0.385, 0.228, 0.225, 3.3, 0),
+        (-0.40, 0.470, 0.335, 0.240, 0.250, 3.0, 0), (-0.90, 0.390, 0.285, 0.222, 0.210, 2.8, 0), (-1.35, 0.275, 0.235, 0.165, 0.150, 2.6, 0), (-1.66, 0.190, 0.205, 0.095, 0.095, 2.5, 0)]
+
+    def shape(ob):
+        """The outer side is scooped in below its widest line, and the front leans: top lip first, outer edge last."""
+        for v in ob.data.vertices:
+            x, y, z = v.co
+            _, yc, zc, hw, hh, *_ = spline(keys, max(0, min(1, (0.52 - x) / 2.18)))
+            below = max(0, min(1, (zc + 0.12 * hh - z) / (1.12 * hh))) ** 0.7
+            scoop = 0.66 * smooth(0.50, 0.12, x) * smooth(-1.50, -0.45, x) + 0.10
+            front = smooth(0.05, 0.50, x)
+            v.co.x = x + front * (0.050 * (z - zc) / hh - 0.060 * (y - yc) / hw)
+            v.co.y = yc - hw + (y - yc + hw) * (1 - scoop * below)
+        return finish(ob)
+    pod = shape(loft(keys, ['team', 'body', 'white', 'carbon'], lambda x, a: 1 if a > 180 or a < 22 else 2 if a < 28 else 0, rings=70))
+    mouth = shape(loft([(0.60, 0.505, 0.496, 0.170, 0.072, 4.2, 0), (0.50, 0.505, 0.496, 0.168, 0.070, 4.2, 0), (0.20, 0.480, 0.470, 0.130, 0.060, 3.2, 0)], ['dark'], rings=10))
     modify(pod, 'BOOLEAN', object=mouth, operation='DIFFERENCE', solver='EXACT', material_mode='TRANSFER')
     bpy.data.objects.remove(mouth)
-    return part('sidepods', pod, mirror(pod))
+    gills = []
+    for k in range(5):  # cooling slots: each blade rises towards the back, over a dark gap
+        x, y, wide = -0.52 - 0.085 * k, 0.405 - 0.018 * k, 0.185 - 0.012 * k
+        gills.append(on_surface(pod, (x, y), (-0.040, 0), (-0.05, wide), (0.0005, 0.011), 'team'))
+        gills.append(on_surface(pod, (x - 0.034, y + 0.004), (-0.030, 0), (-0.05, wide - 0.008), (0.002, 0.002), 'dark'))
+    return part('sidepods', pod, *gills, *[mirror(o) for o in (pod, *gills)])
 
 
 def engine_cover():
@@ -442,7 +480,10 @@ def rear_wing():
         bits.append(plate([(-2.05, 0.955), (-2.44, 0.985), (-2.44, 0.968), (-2.05, 0.938)], 'y', s * 0.500, 0.004, 'white', 0))
     for s in (1, -1):  # twin supports from the gearbox
         bits.append(tube([(-1.92, s * 0.045, 0.36), (-2.03, s * 0.07, 0.58), (-2.10, s * 0.085, 0.79)], 0.013, 'carbon'))
-    bits += [box((-2.30, 0, 0.335), (0.05, 0.075, 0.13), 'dark', 0.01), box((-2.15, 0, 0.345), (0.30, 0.05, 0.06), 'carbon', 0.012)]
+    # The crash structure behind the gearbox with the rain light on its end, and the motor that opens the flap.
+    bits.append(loft([(-1.98, 0, 0.350, 0.048, 0.050, 3.5, 0), (-2.29, 0, 0.335, 0.034, 0.058, 3.5, 0)], ['carbon'], rings=4))
+    bits += [box((-2.295, 0, 0.335), (0.034, 0.088, 0.142), 'dark', 0.008), *[box((-2.316, 0, 0.335 + dz), (0.012, 0.064, 0.030), 'light', 0.003) for dz in (-0.040, 0, 0.040)]]
+    bits.append(box((-2.20, 0, 0.902), (0.17, 0.028, 0.040), 'carbon', 0.012))
     return part('rear_wing', *bits)
 
 
@@ -454,7 +495,7 @@ def power_unit():
             x = -0.82 - 0.16 * i
             bits += [cylinder((x, s * 0.05, 0.33), (x, s * 0.115, 0.430), 0.052, 'carbon'),
                      tube([(x, s * 0.150, 0.40), (x - 0.03, s * 0.205, 0.33), (x - 0.14, s * 0.185, 0.35), (-1.36, s * 0.07, 0.43)], 0.017, 'heat')]
-    bits += [cylinder((-1.28, 0, 0.46), (-1.42, 0, 0.46), 0.070, 'metal'), cylinder((-1.40, 0, 0.46), (-2.12, 0, 0.385), 0.036, 'heat'), box((-0.98, 0, 0.49), (0.42, 0.11, 0.06), 'carbon', 0.02)]
+    bits += [cylinder((-1.28, 0, 0.46), (-1.42, 0, 0.46), 0.070, 'metal'), cylinder((-1.40, 0, 0.46), (-2.12, 0, 0.385), 0.036, 'heat'), cylinder((-2.10, 0, 0.387), (-2.122, 0, 0.3848), 0.029, 'dark'), box((-0.98, 0, 0.49), (0.42, 0.11, 0.06), 'carbon', 0.02)]
     return part('power_unit', *bits)
 
 
@@ -474,25 +515,40 @@ def suspension():
                     bits.append(cylinder((x + dx, s * ys, a), (x, s * hub, b), 0.0115, 'carbon'))
             bits.append(cylinder((x + 0.05, s * ys, zi[0] if x < 0 else zi[1]), (x + 0.02, s * hub, zo[1] if x < 0 else zo[0]), 0.010, 'metal'))
             bits.append(cylinder((x - 0.12, s * ys, 0.44 if x > 0 else 0.33), (x - 0.10, s * hub, 0.36), 0.009, 'carbon'))
+        for k in range(3):  # small wings on the inside of the rear wheels
+            bits.append(plate(rounded([(-1.50, s * 0.566), (-1.86, s * 0.566), (-1.88, s * (0.500 + 0.012 * k)), (-1.62, s * (0.505 + 0.012 * k))], 0.03), 'z', 0.200 + 0.085 * k, 0.008, 'carbon', 0))
     return part('suspension', *bits)
 
 
 def wheel(name, x, s, width, r=0.358):
     w = width / 2
     c = (x, s * (0.95 - w), r)
+    o = s * w
     tyre = [(-w * 0.80, 0.232), (-w * 0.97, 0.262), (-w, 0.300), (-w * 0.955, 0.335), (-w * 0.84, 0.352), (-w * 0.5, r), (0, r), (w * 0.5, r), (w * 0.84, 0.352), (w * 0.955, 0.335), (w, 0.300), (w * 0.97, 0.262), (w * 0.80, 0.232)]
     bits = [lathe(tyre, c, ['rubber'])]
-    # A plain band on the tyre wall, no maker's name.
-    bits.append(lathe([(s * w * 1.004, 0.287), (s * w * 1.004, 0.296)], c, ['white']))
-    bits.append(lathe([(-w * 0.80, 0.233), (-w * 0.72, 0.214), (w * 0.72, 0.214), (w * 0.80, 0.233)], c, ['metal']))
-    o = s * w
-    dish = [(0.84, 0.232), (0.92, 0.222), (0.92, 0.208), (0.90, 0.205), (0.80, 0.120), (0.76, 0.060), (0.84, 0.052), (0.86, 0.040), (0.86, 0.0005)]
-    bits.append(lathe([(o * d, rr) for d, rr in dish], c, ['carbon', 'team', 'metal'], lambda k: 1 if k in (0, 1) else 2 if k > 5 else 0))
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        p = [(c[0] + rr * math.cos(a + tw), c[1] + o * d, c[2] + rr * math.sin(a + tw)) for rr, d, tw in ((0.066, 0.765, 0), (0.13, 0.815, 0.12), (0.200, 0.895, 0.30))]
-        bits.append(tube(p, 0.006, 'body'))
-    bits.append(lathe([(-o * 0.72, 0.21), (-o * 0.74, 0.0005)], c, ['carbon']))
+    # A plain band on the tyre wall, coloured by the site for soft, medium or hard. No maker's name.
+    bits.append(lathe([(s * (w * 0.986 + 0.002), 0.281), (s * (w * 0.999 + 0.002), 0.297)], c, ['band']))
+    bits.append(lathe([(-w * 0.80, 0.230), (-w * 0.72, 0.214), (w * 0.72, 0.214), (w * 0.80, 0.230)], c, ['metal']))
+    bits.append(lathe([(o * d, rr) for d, rr in ((0.84, 0.237), (0.92, 0.224), (0.92, 0.208), (0.84, 0.203), (-0.72, 0.203), (-0.74, 0.0005))], c, ['team', 'carbon'], lambda k: 0 if k < 2 else 1))
+    # Open spokes, so the brake disc behind them can be seen.
+    bits.append(lathe([(o * d, rr) for d, rr in ((0.40, 0.058), (0.80, 0.050), (0.86, 0.040), (0.86, 0.0005))], c, ['body', 'metal'], lambda k: 1 if k > 1 else 0, 48))
+    for k in range(10):
+        verts, a = [], 2 * math.pi * k / 10
+        for rr, d, turn, half in ((0.044, 0.78, 0, 0.013), (0.095, 0.77, 0.05, 0.010), (0.150, 0.80, 0.12, 0.010), (0.206, 0.86, 0.20, 0.017)):
+            for side, depth in ((-1, 0), (1, 0), (1, -0.020), (-1, -0.020)):
+                t = a + turn + side * half / rr
+                verts.append((c[0] + rr * math.cos(t), c[1] + o * d + s * depth, c[2] + rr * math.sin(t)))
+        bits.append(mesh(verts, [(4 * i + j, 4 * i + (j + 1) % 4, 4 * i + 4 + (j + 1) % 4, 4 * i + 4 + j) for i in range(3) for j in range(4)], ['body']))
+    face = c[1] + s * w * 0.42
+    bits.append(lathe([(o * 0.42, 0.090), (o * 0.42, 0.168), (o * 0.42 - s * 0.030, 0.168), (o * 0.42 - s * 0.030, 0.090), (o * 0.42, 0.090)], c, ['disc']))
+    holes, faces = [], []
+    for k in range(36):  # cooling holes in the disc, drawn as small dark marks
+        t, rr = 2 * math.pi * k / 36, (0.112, 0.130, 0.148)[k % 3]
+        holes += [(c[0] + rr * math.cos(t) + 0.0045 * math.cos(q), face + s * 0.0008, c[2] + rr * math.sin(t) + 0.0045 * math.sin(q)) for q in (math.pi * m / 3 for m in range(6))]
+        faces.append(tuple(range(6 * k, 6 * k + 6)))
+    bits.append(mesh(holes, faces, ['dark']))
+    arc = [math.radians(d) for d in range(150, 211, 10)]  # the caliper holds the back of the disc
+    bits.append(plate([(c[0] + 0.182 * math.cos(t), c[2] + 0.182 * math.sin(t)) for t in arc] + [(c[0] + 0.118 * math.cos(t), c[2] + 0.118 * math.sin(t)) for t in reversed(arc)], 'y', face - s * 0.012, 0.062, 'metal', 0.006))
     return part(name, *bits)
 
 
@@ -527,6 +583,30 @@ def number_panel():
     modify(ob, 'SHRINKWRAP', target=PARTS['nose'], wrap_method='PROJECT', use_project_z=True, use_negative_direction=True, use_positive_direction=False, offset=0.003)
     ob['explode'] = EXPLODE['nose']
     return ob
+
+
+def number_side():
+    """The same for both sides of the engine cover. The left half of the drawing is the car's left side."""
+    size, n, obs = 0.32, 16, []
+    for s in (1, -1):
+        verts = [(-0.70 - s * size * (c / n - 0.5), s * 0.5, 0.695 + size * (r / n - 0.5)) for r in range(n + 1) for c in range(n + 1)]
+        ob = mesh(verts, [(r * (n + 1) + c, r * (n + 1) + c + 1, (r + 1) * (n + 1) + c + 1, (r + 1) * (n + 1) + c) for r in range(n) for c in range(n)], ['number_side'])
+        uv = ob.data.uv_layers.new(name='UVMap')
+        for lp in ob.data.loops:
+            r, c = divmod(lp.vertex_index, n + 1)
+            uv.data[lp.index].uv = ((c / n + (s < 0)) / 2, r / n)
+        modify(ob, 'SHRINKWRAP', target=PARTS['engine_cover'], wrap_method='PROJECT', use_project_y=True, use_negative_direction=s > 0, use_positive_direction=s < 0)
+        for v in ob.data.vertices:
+            v.co.y += s * 0.003
+        obs.append(ob)
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in obs:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+    bpy.ops.object.join()
+    obs[0].name = obs[0].data.name = 'number_side'
+    obs[0]['explode'] = EXPLODE['engine_cover']
+    return obs[0]
 
 
 def number(text):
@@ -605,14 +685,16 @@ for name, ob in PARTS.items():
     print(f'PART {name:13} {len(ob.data.polygons):6} faces  x {d[1][0]:.2f}..{d[0][0]:.2f}  y {d[1][1]:.2f}..{d[0][1]:.2f}  z {d[1][2]:.2f}..{d[0][2]:.2f}')
 
 if '--glb' in argv:
-    panel = number_panel()
+    panels = [number_panel(), number_side()]
     bpy.ops.object.select_all(action='DESELECT')
-    panel.select_set(True)
+    for panel in panels:
+        panel.select_set(True)
     for name, ob in PARTS.items():
         ob['explode'] = EXPLODE[name]  # read by the site, still in Blender's axes
         ob.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, 'car.glb'), export_format='GLB', use_selection=True, export_apply=True, export_extras=True)
-    bpy.data.objects.remove(panel)
+    for panel in panels:
+        bpy.data.objects.remove(panel)
 
 if SHOTS != ['none']:
     num = number(opt('--number', '26'))

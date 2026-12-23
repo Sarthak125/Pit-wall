@@ -22,6 +22,8 @@ export interface CarScene {
   explode: (on: boolean) => void;
   select: (part: CarPart | null) => void;
   view: (v: CarView) => void;
+  /** The colour of the band on the tyres. */
+  tyres: (colour: string) => void;
   dispose: () => void;
 }
 
@@ -33,10 +35,14 @@ const VIEWS: Record<CarView, Vector3> = {
 };
 const CENTRE = new Vector3(0.1, 0.4, 0);
 
-/** The site's name for a model object: the four wheels are one part, and the number belongs to the nose. */
-const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o) as CarPart;
+/** The turn when the page opens: from this far round (radians) to the front view, in this many milliseconds. */
+const SWEEP = 1.7;
+const SWEEP_MS = 4800;
 
-type Shade = Exclude<keyof CarPaint, 'pattern' | 'number'>;
+/** The site's name for a model object: the four wheels are one part, and the numbers belong to the nose and engine cover. */
+const partOf = (o: string) => (o.startsWith('wheel') ? 'wheels' : o === 'number_panel' ? 'nose' : o === 'number_side' ? 'engine_cover' : o) as CarPart;
+
+type Shade = Exclude<keyof CarPaint, 'pattern' | 'number' | 'coverNumber'>;
 
 /** The painted body objects, as the patterns count them (see PATTERN_GLSL). */
 const SHELL: Record<string, number> = { nose: 0, monocoque: 0, engine_cover: 1, sidepods: 2, front_wing: 3, rear_wing: 3, halo: 3 };
@@ -79,11 +85,15 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const painted: { material: MeshStandardMaterial; as: Shade }[] = [];
   const look = { uMain: { value: new Color() }, uBody: { value: new Color() }, uStripe: { value: new Color() }, uAccent: { value: new Color() }, uExtra: { value: new Color() }, uLift: { value: false } };
   gltf.scene.updateMatrixWorld(true);
-  const numberCanvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-  const numberTexture = new CanvasTexture(numberCanvas);
-  numberTexture.colorSpace = SRGBColorSpace;
-  numberTexture.flipY = false;
-  numberTexture.anisotropy = 4;
+  // The driver's number: one square on the nose, and two side by side for the left and right of the engine cover.
+  const digits = (squares: number) => {
+    const texture = new CanvasTexture(Object.assign(document.createElement('canvas'), { width: 256 * squares, height: 256 }));
+    texture.colorSpace = SRGBColorSpace;
+    texture.flipY = false;
+    texture.anisotropy = 4;
+    return texture;
+  };
+  const numbers: Record<string, CanvasTexture> = { number: digits(1), number_side: digits(2) };
   const ghost = new MeshBasicMaterial({ color: '#8b96a5', transparent: true, opacity: 0.07, depthWrite: false });
   const materials = new Set<Material>([ghost]);
   // Black parts would vanish against the dark page when shown on their own, so they turn grey then.
@@ -121,7 +131,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
         Object.assign(material, { roughness: 0.7, metalness: 0, clearcoat: 0, specularIntensity: 0.4 });
         materials.add(material);
       }
-      if (material.name === 'number') Object.assign(material, { map: numberTexture, transparent: true, depthWrite: false });
+      if (material.name === 'light') Object.assign(material, { emissive: material.color, emissiveIntensity: 0.8 });
+      if (numbers[material.name]) Object.assign(material, { map: numbers[material.name], transparent: true, depthWrite: false });
       if (!lit.has(material) && !as && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
         const m = material.clone();
         m.color.lerp(new Color('#8f9cae'), material.name === 'rubber' ? 0.25 : 0.7);
@@ -184,6 +195,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let apartTo = 0;
   let turnTo: Vector3 | null = null;
   let frame = 0;
+  /** How much of the opening turn is left, 1 to 0. It starts with the first paint, and any touch ends it. */
+  let sweep: number | null = null;
   let last = 0;
   const invalidate = () => { frame ||= requestAnimationFrame(draw); };
 
@@ -224,7 +237,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
 
   function draw(now: number) {
     frame = 0;
-    const step = calm.matches ? 1 : Math.min(1, (last ? now - last : 16) / 180);
+    const elapsed = last ? now - last : 16;
+    const step = calm.matches ? 1 : Math.min(1, elapsed / 180);
     last = now;
     if (apart !== apartTo) {
       apart = Math.abs(apartTo - apart) < 0.002 ? apartTo : apart + (apartTo - apart) * step;
@@ -241,6 +255,12 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       if (offset.distanceTo(to) < 0.03) { offset.copy(to); turnTo = null; }
       camera.position.copy(CENTRE).add(offset);
     }
+    if (sweep) {
+      // The first frames are slow (the graphics card is still getting ready), so no frame counts for more than 50 ms.
+      sweep = Math.max(0, sweep - Math.min(50, elapsed) / SWEEP_MS);
+      const zoom = camera.position.distanceTo(CENTRE);
+      camera.position.copy(VIEWS.front).applyAxisAngle(camera.up, SWEEP * sweep * sweep).multiplyScalar(zoom).add(CENTRE);
+    }
     const moving = controls.update();
     frameCar();
     // Always from behind the car as you see it, so its outline is lit from every side. From above there is no behind.
@@ -248,7 +268,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     renderer.render(scene, camera);
-    if (moving || turnTo || apart !== apartTo) invalidate();
+    if (moving || sweep || turnTo || apart !== apartTo) invalidate();
     else last = 0;
   }
 
@@ -271,7 +291,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   controls.addEventListener('change', invalidate);
-  controls.addEventListener('start', () => { turnTo = null; invalidate(); });
+  controls.addEventListener('start', () => { sweep = 0; turnTo = null; invalidate(); });
 
   // A tap picks a part; a drag does not.
   let down: { x: number; y: number } | null = null;
@@ -303,31 +323,45 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       look.uStripe.value.set(paint.stripe);
       look.uAccent.value.set(paint.accent);
       look.uExtra.value.set(paint.extra);
-      const g = numberCanvas.getContext('2d')!;
-      g.clearRect(0, 0, 256, 256);
-      g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
       // Dark digits on light paint, white on the rest (colour channels are linear here, so this is luminance).
-      g.fillStyle = paint.number ?? (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? '#0b0d10' : '#ffffff');
-      if (paint.pattern === 'split') {
-        // The nose is half black, half white, so the digits swap colour at the middle.
-        const halves = g.createLinearGradient(0, 0, 256, 0);
-        halves.addColorStop(0.5, '#ffffff');
-        halves.addColorStop(0.5, '#0b0d10');
-        g.fillStyle = halves;
+      const [dark, white] = ['#0b0d10', '#ffffff'];
+      const nose = paint.number ?? (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.18 ? dark : white);
+      const side = paint.coverNumber ?? nose;
+      const split = paint.pattern === 'split'; // one side of the car is white, the other black
+      for (const [name, colours] of [['number', [nose]], ['number_side', split ? [dark, white] : [side, side]]] as const) {
+        const g = (numbers[name].image as HTMLCanvasElement).getContext('2d')!;
+        g.clearRect(0, 0, 512, 256);
+        g.font = '800 230px "Barlow Condensed", "Arial Narrow", sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        colours.forEach((colour, i) => {
+          g.fillStyle = colour;
+          if (split && name === 'number') {
+            // The digits on the nose swap colour at the middle.
+            const halves = g.createLinearGradient(0, 0, 256, 0);
+            halves.addColorStop(0.5, white);
+            halves.addColorStop(0.5, dark);
+            g.fillStyle = halves;
+          }
+          g.fillText(number, 128 + 256 * i, 140, 250);
+        });
+        numbers[name].needsUpdate = true;
       }
-      g.fillText(number, 128, 140, 250);
-      numberTexture.needsUpdate = true;
+      sweep ??= calm.matches ? 0 : 1;
       invalidate();
     },
-    explode(on) { apartTo = on ? 1 : 0; invalidate(); },
+    explode(on) { if (on) sweep = 0; apartTo = on ? 1 : 0; invalidate(); },
     select(part) {
+      if (part) sweep = 0;
       look.uLift.value = !!part;
       for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
       invalidate();
     },
-    view(v) { turnTo = VIEWS[v]; invalidate(); },
+    view(v) { sweep = 0; turnTo = VIEWS[v]; invalidate(); },
+    tyres(colour) {
+      for (const m of materials) if (m.name === 'band') (m as MeshStandardMaterial).color.set(colour);
+      invalidate();
+    },
     dispose() {
       cancelAnimationFrame(frame);
       frame = -1;
@@ -338,7 +372,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       shadow.geometry.dispose();
       light.geometry.dispose();
       for (const m of materials) m.dispose();
-      numberTexture.dispose();
+      for (const texture of Object.values(numbers)) texture.dispose();
       shadowTexture.dispose();
       poolTexture.dispose();
       env.dispose();

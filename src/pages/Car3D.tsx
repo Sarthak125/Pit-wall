@@ -8,10 +8,12 @@ import { CAR_PARTS, type CarPart } from '../lib/carParts';
 import type { CarScene, CarView } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
 import { useSettings } from '../lib/settings';
-import { teamColour } from '../lib/teams';
+import { teamColour, TYRE } from '../lib/teams';
 import { applyUpdate } from '../lib/update';
 
 const PARTS = Object.keys(CAR_PARTS) as CarPart[];
+/** The tyre is black in both themes, so hard is always white here. */
+const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
 
 /** One 3D car for every driver, in their team's colour with their number: turn it, pull it apart, tap a part. */
@@ -43,6 +45,7 @@ export function Car3D() {
   const [car, setCar] = useState<CarScene | null>(null);
   const [failed, setFailed] = useState<'graphics' | 'files' | 'reloading' | null>(null);
   const [apart, setApart] = useState(false);
+  const [tyres, setTyres] = useState<keyof typeof TYRES>('SOFT');
   const [part, setPart] = useState<CarPart | null>(null);
   const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
 
@@ -62,6 +65,7 @@ export function Car3D() {
     return () => { gone = true; made?.dispose(); };
   }, []);
   useEffect(() => car?.paint(JSON.parse(paintKey) as CarPaint, number), [car, paintKey, number]);
+  useEffect(() => car?.tyres(TYRES[tyres]), [car, tyres]);
   useEffect(() => car?.explode(apart), [car, apart]);
   useEffect(() => {
     car?.select(part);
@@ -116,6 +120,9 @@ export function Car3D() {
         </div>
         <div className="car3d-bar">
           <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => setApart(!apart)}>{apart ? 'Put it together' : 'Pull it apart'}</button>
+          <select className="select" aria-label="Tyres" value={tyres} disabled={!car} onChange={(e) => setTyres(e.target.value as keyof typeof TYRES)}>
+            {(Object.keys(TYRES) as (keyof typeof TYRES)[]).map((t) => <option key={t} value={t}>{TYRE[t].name} tyres</option>)}
+          </select>
           <div role="group" aria-label="View from">
             {VIEWS.map(([v, label]) => <button key={v} className="tab" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
           </div>
