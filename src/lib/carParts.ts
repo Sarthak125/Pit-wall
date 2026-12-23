@@ -6,7 +6,7 @@ export const CAR_PARTS = {
   wheels: ['Wheels and tyres', 'The only parts that touch the track. The brakes sit inside the wheels. The rears are wider because they put the power down.'],
   monocoque: ['Survival cell', 'The very strong carbon fibre shell the driver sits in. The nose bolts to its front and the engine to its back.'],
   halo: ['Halo', 'The titanium bar around the cockpit. It protects the driver’s head from large objects and from other cars.'],
-  driver: ['Helmet', 'Tough, fire resistant and light, with a radio inside. Drivers also wear a neck support called HANS that is tethered to it.'],
+  driver: ['Driver', 'The helmet is tough, fire resistant and light, with a radio inside. Drivers also wear a neck support called HANS that is tethered to it.'],
   sidepods: ['Sidepods', 'The openings feed air to the radiators that cool the engine and battery. Their shape guides air to the back of the car.'],
   floor: ['Floor', 'Air speeding up under the car lowers the pressure there and sucks the car onto the track. The rising part at the back is the diffuser.'],
   battery: ['Battery', 'Stores energy saved under braking and gives it back as extra power. It sits low down inside the survival cell, behind the driver.'],

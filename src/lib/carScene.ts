@@ -72,7 +72,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   key.position.set(4, 7, -5);
   const rim = new DirectionalLight('#dfe8ff', 1.6);
   rim.position.set(-6, 4, 6);
-  scene.add(key, rim, gltf.scene);
+  const edge = new DirectionalLight('#ffffff', 2);
+  scene.add(key, rim, edge, gltf.scene);
 
   // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
   const painted: { material: MeshStandardMaterial; as: Shade }[] = [];
@@ -113,7 +114,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       }
       materials.add(material);
       // Bare carbon mirrors the bright studio and turns silver without this.
-      if (material.name === 'carbon' && !as) Object.assign(material, { color: new Color('#0a0b0d'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
+      if (material.name === 'carbon' && !as) Object.assign(material, { color: new Color('#101318'), roughness: 0.75, metalness: 0, clearcoat: 0, specularIntensity: 0.35 });
+      // The thin wing flaps are too curved for glossy lacquer: it breaks up into bright patches.
+      if (object.name === 'front_wing' && (as || material.name === 'body')) {
+        if (!as) o.material = material = material.clone();
+        Object.assign(material, { roughness: 0.7, metalness: 0, clearcoat: 0, specularIntensity: 0.4 });
+        materials.add(material);
+      }
       if (material.name === 'number') Object.assign(material, { map: numberTexture, transparent: true, depthWrite: false });
       if (!lit.has(material) && !as && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
         const m = material.clone();
@@ -134,14 +141,29 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const b2 = blob.getContext('2d')!;
   b2.scale(1, 0.5);
   const fade = b2.createRadialGradient(128, 128, 20, 128, 128, 128);
-  fade.addColorStop(0, 'rgba(0,0,0,0.75)');
+  fade.addColorStop(0, 'rgba(0,0,0,0.85)');
+  fade.addColorStop(0.35, 'rgba(0,0,0,0.75)');
   fade.addColorStop(1, 'rgba(0,0,0,0)');
   b2.fillStyle = fade;
   b2.fillRect(0, 0, 256, 256);
   const shadowTexture = new CanvasTexture(blob);
+  // A pool of light on the ground, so the black parts stand out against it.
+  const glow = Object.assign(document.createElement('canvas'), { width: 128, height: 128 });
+  const g2 = glow.getContext('2d')!;
+  const pool = g2.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [at, strength] of [[0, 0.34], [0.25, 0.27], [0.5, 0.14], [0.75, 0.04], [1, 0]]) pool.addColorStop(at, `rgba(150,162,182,${strength})`);
+  g2.fillStyle = pool;
+  g2.fillRect(0, 0, 128, 128);
+  const poolTexture = new CanvasTexture(glow);
   const shadowMaterial = new MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false });
   materials.add(shadowMaterial);
   const shadow = new Mesh(new PlaneGeometry(7.6, 3.6), shadowMaterial);
+  const poolMaterial = new MeshBasicMaterial({ map: poolTexture, transparent: true, depthWrite: false, toneMapped: false });
+  materials.add(poolMaterial);
+  const light = new Mesh(new PlaneGeometry(13, 9), poolMaterial);
+  light.position.z = -0.004;
+  light.renderOrder = -1;
+  shadow.add(light);
   shadow.rotation.x = -Math.PI / 2;
   scene.add(new Group().add(shadow));
 
@@ -221,6 +243,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     }
     const moving = controls.update();
     frameCar();
+    // Always from behind the car as you see it, so its outline is lit from every side. From above there is no behind.
+    const { x, z } = camera.position;
+    edge.position.set(-x, 3.5, -z);
+    edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     renderer.render(scene, camera);
     if (moving || turnTo || apart !== apartTo) invalidate();
     else last = 0;
@@ -310,9 +336,11 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       host.removeEventListener('wheel', wheel, { capture: true });
       for (const p of parts) for (const m of p.meshes) m.mesh.geometry.dispose();
       shadow.geometry.dispose();
+      light.geometry.dispose();
       for (const m of materials) m.dispose();
       numberTexture.dispose();
       shadowTexture.dispose();
+      poolTexture.dispose();
       env.dispose();
       renderer.dispose();
       canvas.remove();

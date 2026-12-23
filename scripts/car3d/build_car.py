@@ -15,7 +15,7 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = os.path.abspath(argv[0]) if argv else os.getcwd()
@@ -64,6 +64,8 @@ M = {
     'glass': material('glass', '10151C', 0.06, 0.4, 1.0),
     'battery': material('battery', 'F5C542', 0.4, 0.1, 0.4),
     'heat': material('heat', '8A5A3A', 0.35, 1.0),
+    'pad': material('pad', '2C323B', 0.8),
+    'screen': material('screen', '6FD3FF', 0.4),
 }
 
 PARTS = {}
@@ -305,24 +307,59 @@ def monocoque():
     bpy.data.objects.remove(hole)
     rim = tube([(0.93, 0, 0.690), (0.80, 0.185, 0.683), (0.50, 0.228, 0.676), (0.18, 0.218, 0.680), (0.08, 0.13, 0.690)], 0.013, 'carbon')
     rest = box((0.13, 0, 0.66), (0.10, 0.36, 0.13), 'carbon', 0.03)
-    wheel = tube([(0.72 - 0.03 * math.sin(a), 0.115 * math.cos(a), 0.63 + 0.075 * math.sin(a)) for a in (2 * math.pi * k / 16 for k in range(17))], 0.014, 'carbon')
+    pad = tube([(0.52, 0.182, 0.664), (0.32, 0.180, 0.684), (0.165, 0.125, 0.700), (0.125, 0, 0.706), (0.165, -0.125, 0.700), (0.32, -0.180, 0.684), (0.52, -0.182, 0.664)], 0.030, 'pad')
+    # The steering wheel: a flat body with a screen, two rows of buttons and a grip each side, tilted towards the driver.
+    wheel = [plate(rounded([(-0.055, -0.085), (0.050, -0.105), (0.050, 0.105), (-0.055, 0.085)], 0.03), 'z', 0, 0.024, 'carbon'),
+             plate(rounded([(-0.002, -0.045), (0.036, -0.045), (0.036, 0.045), (-0.002, 0.045)], 0.006), 'z', 0.014, 0.006, 'screen', 0)]
+    wheel += [box((-0.030, y, 0.014), (0.014, 0.014, 0.008), m, 0.002) for y, m in ((-0.050, 'battery'), (-0.018, 'white'), (0.018, 'white'), (0.050, 'battery'))]
+    wheel += [tube([(0.045, s * 0.108, 0), (0, s * 0.122, 0.004), (-0.050, s * 0.105, 0)], 0.016, 'pad') for s in (1, -1)]
+    tilt = Matrix.Translation((0.735, 0, 0.640)) @ Matrix.Rotation(math.radians(-62), 4, 'Y')
+    for o in wheel:
+        o.data.transform(tilt)
     mirrors = []
     for s in (1, -1):
         mirrors += [cylinder((0.86, s * 0.25, 0.63), (0.90, s * 0.44, 0.70), 0.007, 'carbon'), box((0.90, s * 0.49, 0.715), (0.05, 0.15, 0.05), 'team', 0.016)]
-    return part('monocoque', tub, rim, mirror(rim), rest, wheel, *mirrors)
+    return part('monocoque', tub, rim, mirror(rim), rest, pad, *wheel, *mirrors)
+
+
+def head(az, el, k=1.0):
+    """A point on the helmet: az 0 is the front, el 90 the top, in degrees; k > 1 lies above the shell."""
+    a, e = math.radians(az), math.radians(el)
+    x, y, z = 0.135 * math.cos(e) * math.cos(a), 0.108 * math.cos(e) * math.sin(a), 0.128 * math.sin(e)
+    x += 0.035 * max(0, math.cos(a)) * max(0, -math.sin(e)) * math.cos(e)  # the chin
+    return (0.36 + k * x, k * y, 0.735 + k * max(z, -0.100))
+
+
+def patch(point, mat, nu=36, nv=8):
+    """A curved panel: point(u, v) for u and v from -1 to 1."""
+    verts = [point(2 * i / nu - 1, 2 * k / nv - 1) for i in range(nu + 1) for k in range(nv + 1)]
+    w = nv + 1
+    ob = mesh(verts, [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(nu) for k in range(nv)], [mat])
+    return modify(ob, 'SOLIDIFY', thickness=0.002, offset=0)
 
 
 def driver():
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=1, location=(0, 0, 0))
-    h = bpy.context.object
-    for v in h.data.vertices:
-        v.co = (0.36 + v.co.x * 0.135, v.co.y * 0.108, 0.735 + v.co.z * 0.128)
-    for m in ('white', 'glass', 'team'):
-        h.data.materials.append(M[m])
-    for p in h.data.polygons:
-        x, y, z = p.center
-        p.material_index = 1 if math.atan2(abs(y) / 0.108, (x - 0.36) / 0.135) < 1.25 and 0.722 < z < 0.782 else 2 if abs(y) < 0.024 and z > 0.785 else 0
-    return part('driver', h)
+    # A plain helmet of our own: white, with a visor, a chin vent and one stripe in the team's colour.
+    n, r = 56, 34
+    shell = mesh([head(360 * i / n, -88 + 176 * k / r) for k in range(r + 1) for i in range(n)],
+                 [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(r) for i in range(n)] + [tuple(range(n)), tuple(r * n + i for i in range(n))], ['white'])
+
+    def visor(az, el, k):
+        return lambda u, v: head(az * u, 8 + el * v * (1 - abs(u) ** 5) ** (1 / 3), k)
+
+    def stripe(u, v):
+        t, y = math.radians(98 + 58 * u), 0.021 * v * (1 - 0.35 * u)
+        c = math.sqrt(1 - (y / 0.108) ** 2)
+        return (0.36 + 1.012 * 0.135 * c * math.cos(t), y, 0.735 + 1.012 * 0.128 * c * math.sin(t))
+    bits = [shell, patch(visor(84, 21, 1.010), 'dark'), patch(visor(80, 17.5, 1.026), 'glass'), patch(stripe, 'team', 24, 4),
+            patch(lambda u, v: head(17 * u, -34 + 4 * v, 1.010), 'dark', 8, 2)]
+    # Shoulders, arms and belts, mostly hidden by the cockpit sides, and the neck support the helmet is tethered to.
+    bits.append(loft([(0.52, 0, 0.490, 0.090, 0.045, 2.6, 0), (0.45, 0, 0.515, 0.160, 0.082, 2.6, 0), (0.35, 0, 0.525, 0.198, 0.100, 2.6, 0), (0.25, 0, 0.530, 0.192, 0.098, 2.6, 0), (0.18, 0, 0.530, 0.140, 0.075, 2.6, 0)], ['team'], rings=16))
+    for s in (1, -1):
+        bits += [tube([(0.37, s * 0.165, 0.575), (0.54, s * 0.172, 0.560), (0.67, s * 0.118, 0.610)], 0.034, 'team'), tube([(0.655, s * 0.122, 0.606), (0.71, s * 0.108, 0.630)], 0.036, 'dark'),
+                 tube([(0.24, s * 0.075, 0.632), (0.35, s * 0.080, 0.630), (0.47, s * 0.055, 0.590)], 0.012, 'carbon')]
+    bits.append(tube([(0.46, 0.080, 0.618), (0.33, 0.092, 0.642), (0.235, 0.055, 0.662), (0.215, 0, 0.668), (0.235, -0.055, 0.662), (0.33, -0.092, 0.642), (0.46, -0.080, 0.618)], 0.015, 'carbon'))
+    return part('driver', *bits)
 
 
 def halo():
