@@ -1311,6 +1311,9 @@ test('the 3D car explains the part you pick, with the car and the text on one sc
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
+  // The page moves while the driver loads, and a click on a moving button makes Playwright scroll the car away.
+  await expect(page.getByRole('heading', { name: "Hamilton's car in 3D" })).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 40_000 });
   await page.getByRole('button', { name: 'Battery' }).click({ timeout: 40_000 });
   await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
   // Picking a part, even the last in the row, keeps the car and the text on the screen, clear of the phone's bottom menu.
