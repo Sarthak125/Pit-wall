@@ -40,6 +40,9 @@ describe('the air during a race', () => {
     const broken = [air(20, 0, 50), { ...air(20, 1000, 50), humidity: null } as unknown as Weather];
     expect(averageAir([before, ...broken, air(20, 1000, 40), air(22, 1002, 60)], start, end)).toMatchObject({ temp: 21, pressure: 1001, humidity: 50 });
     expect(averageAir([before, ...broken], start, end)).toBeNull();
+    // Wind comes in metres a second. A race without wind readings still has its air.
+    expect(averageAir([{ ...air(20, 1000, 40), wind_speed: 2 }, { ...air(20, 1000, 40), wind_speed: 3 }, air(20, 1000, 40)], start, end)!.wind).toBeCloseTo(9);
+    expect(averageAir([air(20, 1000, 40)], start, end)!.wind).toBeNull();
     expect(averageAir([], start, end)).toBeNull();
   });
 });

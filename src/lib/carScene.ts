@@ -306,7 +306,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const inside = ([x, y]: number[]) => x > 0 && x < w && y > 0 && y < h; // zoomed in, a part can be out of the picture
     const shown = names.filter((n) => (picked ? n.name === picked : !n.hidden) && inside(at.get(n)!)).slice(0, room);
     let moving = false;
-    const taken: Box[] = [];
+    // The view buttons lie over the picture, so no name goes there.
+    const bar = host.nextElementSibling as HTMLElement | null;
+    const taken: Box[] = bar ? [{ l: bar.offsetLeft, r: bar.offsetLeft + bar.offsetWidth, t: bar.offsetTop, b: bar.offsetTop + bar.offsetHeight }] : [];
     for (const n of names) {
       const [x, y] = at.get(n)!;
       const half = n.text.offsetWidth / 2;

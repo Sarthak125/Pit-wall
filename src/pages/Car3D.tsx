@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Race } from '../api/jolpica';
-import { findMeeting, meetingSessions, openf1, type Weather } from '../api/openf1';
+import { findMeeting, meetingSessions, openf1, type Lap, type Weather } from '../api/openf1';
 import { Footer } from '../components/Shell';
 import { ErrorBox } from '../components/States';
 import { useFavourite } from '../hooks/useFavourite';
@@ -10,7 +10,7 @@ import { carPaint, type CarPaint } from '../lib/carPaint';
 import { CAR_AIR, CAR_BEHIND, CAR_PARTS, type CarPart } from '../lib/carParts';
 import type { CarScene, CarView, Follow } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
-import { averageAir, type RaceAir } from '../lib/sessionExtras';
+import { averageAir, topSpeeds } from '../lib/sessionExtras';
 import { useSettings } from '../lib/settings';
 import { teamColour, TYRE } from '../lib/teams';
 import { applyUpdate, loadedFine, mayUpdateItself } from '../lib/update';
@@ -18,35 +18,59 @@ import { applyUpdate, loadedFine, mayUpdateItself } from '../lib/update';
 const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 /** The tyre is black in both themes, so hard is always white here. */
 const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
+const TYRE_WORDS = { SOFT: 'The most grip, but it wears out fastest.', MEDIUM: 'Between the other two: some grip, some life.', HARD: 'The least grip, but it lasts the longest.' };
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
+type Mode = 'car' | 'parts' | 'air';
 
-/** The air during a race, from OpenF1's readings at the track. */
-async function loadRaceAir(race: Race, signal: AbortSignal): Promise<RaceAir | null> {
+/** A few choices side by side, one of them on. */
+function Choice<T extends string>({ label, options, value, onPick, disabled }: { label: string; options: [T, ReactNode][]; value: T; onPick: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map(([v, text]) => <button key={v} type="button" aria-pressed={value === v} disabled={disabled} onClick={() => onPick(v)}>{text}</button>)}
+    </div>
+  );
+}
+
+/** A slider with its value large above it and a scale below. */
+function Dial({ label, name = label, shown, unit, scale, min, max, value, onChange }: { label: string; name?: string; shown: string; unit?: string; scale: (string | number)[]; min: number; max: number; value: number; onChange: (v: number) => void }) {
+  return (
+    <div className="car3d-dial">
+      <div className="car3d-dial-top"><h2 className="kicker">{label}</h2><span className="mono"><b>{shown}</b>{unit && ` ${unit}`}</span></div>
+      <input type="range" aria-label={name} min={min} max={max} step={10} value={value} aria-valuetext={unit ? `${shown} ${unit}` : shown} style={{ '--at': `${((value - min) / (max - min)) * 100}%` } as CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />
+      <div className="car3d-scale mono" aria-hidden="true">{scale.map((n) => <span key={n}>{n}</span>)}</div>
+    </div>
+  );
+}
+
+/** The air during a race, and the fastest any car was measured in it, from OpenF1. */
+async function loadRaceAir(race: Race, signal: AbortSignal) {
   const meeting = await findMeeting([race.date], signal);
   const session = meeting && (await meetingSessions(meeting.meeting_key, signal)).find((s) => s.session_name === 'Race');
-  return session ? averageAir(await openf1<Weather>('weather', { session_key: session.session_key }, signal), session.date_start, session.date_end) : null;
+  if (!session) return null;
+  const params = { session_key: session.session_key };
+  // The air can do without the speeds, so a failure there only leaves that number out.
+  const [weather, laps] = await Promise.all([openf1<Weather>('weather', params, signal), openf1<Lap>('laps', params, signal).catch(() => [])]);
+  const air = averageAir(weather, session.date_start, session.date_end);
+  return air && { ...air, topSpeed: Math.max(0, ...topSpeeds(laps).flat().map((s) => s.time)) || null };
 }
+type Loaded = NonNullable<Awaited<ReturnType<typeof loadRaceAir>>>;
 
 /** What that air does to the car. The same change counts for grip and drag. */
-function airWords(name: string, { density }: RaceAir) {
+function airWords(name: string, density: number) {
   const change = Math.round((density - 1) * 100);
-  const by = `${Math.abs(change)}%`;
   const [thick, more] = change < 0 ? ['thinner', 'less'] : ['thicker', 'more'];
-  return `At the ${name} the air was ${change ? `${by} ${thick} than` : 'about as thick as'} standard air (15 °C at sea level)${change ? `, so at the same speed it pushes ${by} ${more}: ${more} grip, but ${more} drag too` : ''}. Temperature, pressure and humidity are the race's averages, from OpenF1.`;
+  return `At the ${name} the air was ${change ? `${Math.abs(change)}% ${thick} than` : 'about as thick as'} standard air (15\u00a0°C at sea level)${change ? `: ${more} grip, but ${more} drag too` : ''}.`;
 }
 
-const STANDARD_AIR: RaceAir = { temp: 15, pressure: 1013.25, humidity: 0, density: 1 };
-
-/** The numbers behind the arrows. All of them are physics or readings: how much downforce or drag a real car makes is not public. */
-function airNumbers({ temp, pressure, humidity, density }: RaceAir, speed: number): [label: string, value: string, unit: string][] {
+/** The numbers behind the arrows: physics, and readings from the race. How much downforce or drag a real car makes is not public. */
+function airNumbers(density: number, speed: number, race?: Loaded | null): [label: string, value: string, unit: string][] {
   const kgPerM3 = density * 1.225;
+  const whole = (v: number | null) => (v == null ? '-' : `${Math.round(v)}`);
   return [
-    ['Push per m²', `${Math.round((kgPerM3 * (speed / 3.6) ** 2) / 2 / 9.81)}`, 'kg'],
+    ['Push', whole((kgPerM3 * (speed / 3.6) ** 2) / 2 / 9.81), 'kg/m²'],
     ['Power', `${+((speed / 100) ** 3).toFixed(1)}×`, ''],
     ['Density', kgPerM3.toFixed(2), 'kg/m³'],
-    ['Temperature', `${Math.round(temp)}`, '°C'],
-    ['Pressure', `${Math.round(pressure)}`, 'mbar'],
-    ['Humidity', `${Math.round(humidity)}`, '%'],
+    ...(race ? [['Top speed', whole(race.topSpeed), 'km/h'], ['Wind', whole(race.wind), 'km/h'], ['Temperature', whole(race.temp), '°C']] as [string, string, string][] : []),
   ];
 }
 
@@ -79,12 +103,13 @@ export function Car3D() {
   const row = useRef<HTMLDivElement>(null);
   const [car, setCar] = useState<CarScene | null>(null);
   const [failed, setFailed] = useState<'graphics' | 'files' | 'reloading' | null>(null);
+  const [mode, setMode] = useState<Mode>('car');
   const [apart, setApart] = useState(false);
   const [open, setOpen] = useState(false);
   // Until 2025 the front wing did not move, and the rear flap had its own rules (DRS).
   const movable = Number(year) >= 2026;
   const straight = open && movable;
-  const [air, setAir] = useState(false);
+  const air = mode === 'air';
   const [speed, setSpeed] = useState(200);
   // OpenF1's readings start in 2023. Only races with results are listed, so none that was cancelled or is still to come.
   const races = (results ?? []).filter((r) => r.Results?.length && Number(r.season) >= 2023);
@@ -94,12 +119,21 @@ export function Car3D() {
   const raceAir = useQuery({ queryKey: ['race-air', race?.season, race?.round], enabled: air && !!race, staleTime: 60 * 60_000, queryFn: ({ signal }) => loadRaceAir(race!, signal) });
   const density = (race && raceAir.data?.density) || 1;
   const [gap, setGap] = useState(0);
-  const gapName = gap < 30 ? 'close' : gap < 70 ? 'middle' : 'far';
+  const gapName = gap < 30 ? 'Close' : gap < 70 ? 'Middle' : 'Far';
   const [tyres, setTyres] = useState<keyof typeof TYRES>('SOFT');
   const [part, setPart] = useState<CarPart | null>(null);
-  /** From the side the arrows are easiest to compare. On a small phone the button is so far down that the car is partly off the screen. */
-  const showSide = () => { car?.view('side'); host.current!.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
-  const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
+  /** From the side the arrows are easiest to compare. On a phone the car moves to the top, so the numbers fit below it. */
+  const showSide = () => { car?.view('side'); host.current!.scrollIntoView({ block: matchMedia('(max-width: 599px), (max-height: 500px)').matches ? 'start' : 'nearest', behavior: 'smooth' }); };
+  /** A tap on the car. With the air on, the part shows with its air; otherwise it belongs to the parts. */
+  const pick = (p: CarPart | null) => { setPart((was) => (was === p ? null : p)); if (p) setMode((m) => (m === 'air' ? m : 'parts')); };
+  const go = (to: Mode) => {
+    if (to === mode) return;
+    setMode(to);
+    setApart(to === 'parts');
+    setPart(null);
+    setBehind(null);
+    if (to === 'air') showSide();
+  };
 
   useEffect(() => {
     let gone = false;
@@ -136,12 +170,19 @@ export function Car3D() {
     if (on) row.current!.scrollTo({ left: on.offsetLeft - (row.current!.clientWidth - on.offsetWidth) / 2 });
   }, [car, part]);
 
+  const wings = movable && behind !== 'corner' && (
+    <div className="car3d-row">
+      <span className="kicker">Wings</span>
+      <Choice label="Wings" options={[['corner', 'Corner mode'], ['straight', 'Straight mode']]} value={open ? 'straight' : 'corner'} disabled={!car} onPick={(v) => setOpen(v === 'straight')} />
+    </div>
+  );
+
   return (
     <>
-      <div className="car3d-head">
+      <div className="car3d-head" style={{ borderColor: teamColour(team?.constructorId) }}>
         <div>
+          <p className="kicker">{team ? <>{team.name}{number && ` · #${number}`} · <a className="link" href={driverHref(code)}>Driver page</a></> : standings.isLoading ? 'Loading the drivers…' : 'Pick a driver'}</p>
           <h1>{me ? `${me.Driver.familyName}'s car in 3D` : 'The car in 3D'}</h1>
-          <p className="muted">{team ? <>{team.name}{number && ` · #${number}`} · <a className="link" href={driverHref(code)}>Driver page</a></> : standings.isLoading ? 'Loading the drivers…' : 'Pick a driver'}</p>
         </div>
         <div className="car3d-pick">
           <label className="field">
@@ -163,70 +204,105 @@ export function Car3D() {
       </div>
       {standings.error && <ErrorBox error={standings.error} what="the drivers" />}
       <section className="card car3d" aria-label="3D car">
-        <div className="car3d-stage" ref={host}>
-          {!car && (
-            <p role="status">
-              {failed === 'graphics' ? "The car can't be shown because 3D graphics are off in this browser. Restart the browser, or turn on graphics acceleration in its settings."
-                : failed === 'reloading' ? 'Getting the latest version of Pit Wall. This can take a minute on a slow connection.'
-                : failed ? 'The car could not load. Pit Wall may have been updated since your last visit, or your connection dropped.' : 'Loading the car…'}
-              {failed === 'files' && <button className="btn primary" onClick={() => { setFailed('reloading'); void applyUpdate(); }}>Reload</button>}
-            </p>
-          )}
-        </div>
-        <div className="car3d-parts" ref={row} role="group" aria-label={behind ? 'Choose what to compare' : 'Choose a part'}>
-          {/* The flaps open only on straights. */}
-          {behind ? (Object.keys(CAR_BEHIND) as Follow[]).map((b) => <button key={b} className="tab" aria-pressed={behind === b} onClick={() => { setBehind(b); if (b === 'corner') setOpen(false); }}>{CAR_BEHIND[b][0]}</button>)
-            : PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
-        </div>
-        <div className="car3d-text">
-          {air && !part && (
-            <div className="car3d-speed">
-              <h2>{behind ? 'Gap' : 'Air flow'}</h2>
-              {behind ? <input key="gap" type="range" aria-label="Gap to the car behind" min={0} max={100} step={10} value={gap} aria-valuetext={gapName} onChange={(e) => setGap(Number(e.target.value))} />
-                : <input key="speed" type="range" aria-label="Speed" min={100} max={300} step={10} value={speed} aria-valuetext={`${speed} km/h`} onChange={(e) => setSpeed(Number(e.target.value))} />}
-              <span className="mono">{behind ? gapName : `${speed} km/h`}</span>
+        <div className={air ? 'car3d-view windy' : 'car3d-view'}>
+          <div className="car3d-stage" ref={host}>
+            {!car && (
+              <p role="status">
+                {failed === 'graphics' ? "The car can't be shown because 3D graphics are off in this browser. Restart the browser, or turn on graphics acceleration in its settings."
+                  : failed === 'reloading' ? 'Getting the latest version of Pit Wall. This can take a minute on a slow connection.'
+                  : failed ? 'The car could not load. Pit Wall may have been updated since your last visit, or your connection dropped.' : 'Loading the car…'}
+                {failed === 'files' && <button className="btn primary" onClick={() => { setFailed('reloading'); void applyUpdate(); }}>Reload</button>}
+              </p>
+            )}
+          </div>
+          <div className="car3d-angles seg" role="group" aria-label="View from">
+            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
+          </div>
+          {air && (
+            <div className="legend car3d-legend">
+              <span><i className="down" />Downforce</span><span><i className="drag" />Drag</span><span><i className="smooth" />Smooth air</span><span><i className="messy" />Messy air</span>
             </div>
           )}
-          {air && !part && !behind && races.length > 0 && (
-            <label className="field car3d-race">
-              Race air
-              <select className="select" aria-label="Race air" value={race ? raceKey : ''} onChange={(e) => setRaceKey(e.target.value)}>
-                <option value="">Standard air</option>
-                {races.map((r) => <option key={r.round} value={`${r.season}-${r.round}`}>{r.raceName}</option>)}
-              </select>
-            </label>
-          )}
-          {air && !part && !behind && (
-            <div className="stat-grid three car3d-data" role="group" aria-label="The air in numbers">
-              {airNumbers(raceAir.data ?? STANDARD_AIR, speed).map(([label, value, unit], i) => (
-                <div key={label} className="stat inset"><div className="l">{label}</div><div className="v">{race && raceAir.isPending && i !== 1 ? '…' : value}<span className="u"> {unit}</span></div></div>
-              ))}
-            </div>
-          )}
-          {air && !part && !behind && race && raceAir.error && !raceAir.data && <ErrorBox error={raceAir.error} what="the air readings, so this is standard air" />}
-          <div role="status">
-            {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{(air && CAR_AIR[part]) || CAR_PARTS[part][1]}</p></>
-              : behind ? <p>{CAR_BEHIND[behind][1]} {gap < 70 ? 'The closer it is, the bigger the effect.' : 'This far back, the effect is small.'}</p>
-              : air ? <p>{speed === 100 ? 'At twice this speed the air pushes four times as hard, and getting through it takes eight times the power.' : `The air pushes about ${+((speed / 100) ** 2).toFixed(1)} times as hard as at 100 km/h, and getting through it takes about ${+((speed / 100) ** 3).toFixed(1)} times the power.`} {race && raceAir.data ? airWords(race.raceName, raceAir.data) : !race || raceAir.error ? 'White arrows press the car down, the red one holds it back. Blue air is smooth, yellow is messy.' : raceAir.isPending ? 'Loading the air readings…' : 'OpenF1 has no air readings for this race, so this is standard air.'}{straight && ' With the flaps open, only the floor arrow keeps its length.'}</p>
-              : straight ? <><h2>Straight mode</h2><p>The flaps on both wings lie flatter, so the air slows the car less and it goes faster. Drivers can use this on the straights marked for it. For corners the flaps close again, to press the car onto the track.</p></>
-              : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
-          </div>
         </div>
-        <div className="car3d-bar">
-          <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => { setApart(!apart); setAir(false); setBehind(null); }}>{apart ? 'Put it together' : 'Pull it apart'}</button>
-          {/* A picked part hides the rest of the car, the wings included. */}
-          {movable && <button className="btn" aria-pressed={open} disabled={!car} onClick={() => { setOpen(!open); setPart(null); if (behind) setBehind('tow'); }}>{open ? 'Close the flaps' : 'Open the flaps'}</button>}
-          <button className="btn" aria-pressed={air} disabled={!car} onClick={() => { if (!air) showSide(); setAir(!air); setApart(false); setPart(null); setBehind(null); }}>{air ? 'Hide the air' : 'Show the air'}</button>
-          {air && <button className="btn" aria-pressed={!!behind} onClick={() => { showSide(); setBehind(behind ? null : 'tow'); setPart(null); }}>{behind ? 'Remove the car behind' : 'Add a car behind'}</button>}
-          <select className="select" aria-label="Tyres" value={tyres} disabled={!car} onChange={(e) => setTyres(e.target.value as keyof typeof TYRES)}>
-            {(Object.keys(TYRES) as (keyof typeof TYRES)[]).map((t) => <option key={t} value={t}>{TYRE[t].name} tyres</option>)}
-          </select>
-          <div role="group" aria-label="View from">
-            {VIEWS.map(([v, label]) => <button key={v} className="tab" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
-          </div>
+        <div className="car3d-side">
+          <Choice label="What to look at" options={[['car', 'Overview'], ['parts', 'Parts'], ['air', 'Air flow']]} value={mode} disabled={!car} onPick={go} />
+
+          {mode === 'car' && (
+            <>
+              <div className="car3d-row">
+                <span className="kicker">Tyres</span>
+                <Choice label="Tyres" options={(Object.keys(TYRES) as (keyof typeof TYRES)[]).map((t) => [t, <><i style={{ borderColor: TYRES[t] }} />{TYRE[t].name}</>])} value={tyres} disabled={!car} onPick={setTyres} />
+              </div>
+              <div className="car3d-text" role="status"><p>{TYRE_WORDS[tyres]}</p></div>
+              {wings}
+              {movable && <div className="car3d-text" role="status">
+                {straight ? <p>The flaps on both wings lie flatter, so the air slows the car less and it goes faster. Drivers can use this on the straights marked for it.</p>
+                  : <p>The flaps on both wings are closed, to press the car onto the track. This gives the most grip.</p>}
+              </div>}
+              <div className="car3d-more">
+                <button type="button" disabled={!car} onClick={() => go('parts')}><b>Pull it apart</b><span>{PARTS.length} parts, and what each one does</span></button>
+                <button type="button" disabled={!car} onClick={() => go('air')}><b>Show the air</b><span>Downforce, drag and the real air of a race</span></button>
+              </div>
+            </>
+          )}
+
+          {mode === 'parts' && (
+            <>
+              <div className="car3d-parts" ref={row} role="group" aria-label="Choose a part">
+                {PARTS.map((p) => <button key={p} type="button" aria-pressed={part === p} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
+              </div>
+              <div className="car3d-text" role="status">
+                {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></> : <p>Pick a part, here or on the car, to see it on its own and read what it does.</p>}
+              </div>
+              <button type="button" className="btn" onClick={() => setApart(!apart)}>{apart ? 'Put it together' : 'Pull it apart'}</button>
+            </>
+          )}
+
+          {air && (
+            <>
+              {behind ? <Dial key="gap" label="Gap" name="Gap to the car behind" shown={gapName} scale={['Close', 'Middle', 'Far']} min={0} max={100} value={gap} onChange={setGap} />
+                : <Dial key="speed" label="Speed" shown={`${speed}`} unit="km/h" scale={[100, 150, 200, 250, 300]} min={100} max={300} value={speed} onChange={setSpeed} />}
+              {!behind && !part && races.length > 0 && (
+                <label className="car3d-row">
+                  <span className="kicker">Race air</span>
+                  <select className="select" aria-label="Race air" value={race ? raceKey : ''} onChange={(e) => setRaceKey(e.target.value)}>
+                    <option value="">Standard air</option>
+                    {races.map((r) => <option key={r.round} value={`${r.season}-${r.round}`}>{r.raceName}</option>)}
+                  </select>
+                </label>
+              )}
+              {!behind && !part && (
+                <div className="car3d-data" role="group" aria-label="The air in numbers">
+                  {airNumbers(density, speed, race && raceAir.data).map(([label, value, unit]) => <div key={label}><span>{label}</span><b className="mono">{value}<small> {unit}</small></b></div>)}
+                </div>
+              )}
+              {!behind && (
+                <label className="car3d-row">
+                  <span className="kicker">Part</span>
+                  <select className="select" aria-label="Part" value={part ?? ''} onChange={(e) => setPart((e.target.value || null) as CarPart | null)}>
+                    <option value="">Whole car</option>
+                    {PARTS.filter((p) => CAR_AIR[p] || p === part).map((p) => <option key={p} value={p}>{CAR_PARTS[p][0]}</option>)}
+                  </select>
+                </label>
+              )}
+              {!part && (
+                <div className="car3d-row">
+                  <span className="kicker">Cars</span>
+                  {/* The flaps open only on straights. */}
+                  <Choice label="Cars" options={[['alone', 'Alone'], ['tow', CAR_BEHIND.tow[0]], ['corner', CAR_BEHIND.corner[0]]]} value={behind ?? 'alone'} onPick={(v) => { if (!behind !== (v === 'alone')) showSide(); setBehind(v === 'alone' ? null : v); if (v === 'corner') setOpen(false); }} />
+                </div>
+              )}
+              {wings}
+              {!behind && !part && race && raceAir.error && !raceAir.data && <ErrorBox error={raceAir.error} what="the air readings, so this is standard air" />}
+              <div className="car3d-text" role="status">
+                {part ? <p>{CAR_AIR[part] ?? CAR_PARTS[part][1]}</p> : behind ? <p>{CAR_BEHIND[behind][1]} {gap < 70 ? 'The closer it is, the bigger the effect.' : 'This far back, the effect is small.'}</p>
+                  : <p>{speed === 100 ? 'At twice this speed the air pushes four times as hard.' : `The air pushes ${+((speed / 100) ** 2).toFixed(1)} times as hard as at 100 km/h, and takes ${+((speed / 100) ** 3).toFixed(1)} times the power.`}{race && (raceAir.data ? ` ${airWords(race.raceName, raceAir.data.density)}` : raceAir.isPending ? ' Loading the air readings…' : raceAir.error ? '' : ' OpenF1 has no air readings for this race, so this is standard air.')}{straight && ' With the flaps open, only the floor arrow keeps its length.'}</p>}
+              </div>
+            </>
+          )}
         </div>
-        <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{air && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && race && raceAir.data && ' Only how thick the air was comes from real readings.'}{behind && ' The gap is drawn shorter than in a race.'}</p>
       </section>
+      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{air && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}</p>
       <Footer />
     </>
   );

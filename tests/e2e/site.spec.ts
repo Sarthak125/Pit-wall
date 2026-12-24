@@ -1301,7 +1301,7 @@ test('the 3D car loads and comes apart', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // the opening turn is heavy there too; the test that the car fills its area keeps it on
   await page.goto('#/car/HAM');
   await expect(page.getByRole('heading', { name: "Hamilton's car in 3D" })).toBeVisible({ timeout: 80_000 });
-  await page.getByRole('button', { name: 'Pull it apart' }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Parts', exact: true }).click({ timeout: 80_000 });
   await expect(page.getByRole('button', { name: 'Put it together' })).toBeVisible();
   await expect(page.locator('.car3d-stage canvas')).toBeVisible();
   await noSidewaysScroll(page);
@@ -1315,7 +1315,8 @@ test('the 3D car explains the part you pick, with the car and the text on one sc
   // The page moves while the driver loads, and a click on a moving button makes Playwright scroll the car away.
   await expect(page.getByRole('heading', { name: "Hamilton's car in 3D" })).toBeVisible({ timeout: 80_000 });
   await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
-  await page.getByRole('button', { name: 'Battery' }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Parts', exact: true }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Battery' }).click();
   await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
   // Picking a part, even the last in the row, keeps the car and the text on the screen, clear of the phone's bottom menu.
   await page.getByRole('button', { name: 'Rear wing' }).click();
@@ -1356,7 +1357,8 @@ test('the team dropdown switches the 3D car to another team', async ({ page }) =
   const team = page.getByLabel('Team', { exact: true });
   await expect(team.locator('option')).toHaveCount(11, { timeout: 80_000 });
   await expect(team.locator('option:checked')).toHaveText('Ferrari');
-  await page.getByRole('button', { name: 'Floor' }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Parts', exact: true }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Floor' }).click();
   await team.selectOption('Cadillac');
   await expect(page.locator('.car3d-head')).toContainText('Cadillac ·');
   // The whole car again, not only the part picked before.
@@ -1369,17 +1371,18 @@ test('the team dropdown switches the 3D car to another team', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('the tyre dropdown changes the band on the tyres', async ({ page }) => {
+test('the tyre choice changes the band on the tyres', async ({ page }) => {
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car stands still
   await page.goto('#/car/HAM');
-  const tyres = page.getByLabel('Tyres', { exact: true });
-  await expect(tyres).toBeEnabled({ timeout: 80_000 });
-  await expect(tyres.locator('option')).toHaveText(['Soft tyres', 'Medium tyres', 'Hard tyres']);
+  const tyres = page.getByRole('group', { name: 'Tyres' }).getByRole('button');
+  await expect(tyres.first()).toBeEnabled({ timeout: 80_000 });
+  await expect(tyres).toHaveText(['Soft', 'Medium', 'Hard']);
   const stage = page.locator('.car3d-stage');
   const picture = async () => (await stage.screenshot()).toString('base64');
   const soft = await picture();
-  await tyres.selectOption('Medium tyres');
+  await tyres.filter({ hasText: 'Medium' }).click();
+  await expect(page.locator('.car3d-text').first()).toContainText('Between the other two');
   await expect.poll(picture, { timeout: 40_000 }).not.toBe(soft); // slow without a graphics card
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
@@ -1392,16 +1395,20 @@ test('the pulled-apart 3D car names its parts, and tapping a name picks the part
   await expect(page.locator('.car3d-stage canvas')).toBeVisible({ timeout: 80_000 });
   const names = page.locator('.car3d-names span:visible');
   await expect(names).toHaveCount(0);
-  await page.getByRole('button', { name: 'Pull it apart' }).click();
+  await page.getByRole('button', { name: 'Parts', exact: true }).click();
   const wing = names.filter({ hasText: 'Rear wing' });
   await expect(wing).toBeVisible({ timeout: 40_000 }); // drawing is slow on a machine without a graphics card
-  // Names never cover each other or leave the picture.
-  await expect.poll(() => page.locator('.car3d-names').evaluate((layer) => {
-    const all = [layer, ...layer.querySelectorAll('span:not(.off)')].map((e) => e.getBoundingClientRect());
-    const [box, ...rest] = all;
-    return rest.length > 3 && rest.every((a, i) => a.left >= box.left && a.right <= box.right && a.top >= box.top && a.bottom <= box.bottom
-      && rest.slice(i + 1).every((b) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom));
-  }), { timeout: 40_000 }).toBe(true);
+  // Names never cover each other or the view buttons, or leave the picture.
+  for (const view of ['Rear', 'Front']) {
+    await page.getByRole('button', { name: view, exact: true }).click();
+    await expect.poll(() => page.locator('.car3d-names').evaluate((layer) => {
+      const all = [layer, document.querySelector('.car3d-angles')!, ...layer.querySelectorAll('span:not(.off)')].map((e) => e.getBoundingClientRect());
+      const [box, ...rest] = all;
+      return rest.length > 4 && rest.every((a, i) => a.left >= box.left && a.right <= box.right && a.top >= box.top && a.bottom <= box.bottom
+        && rest.slice(i + 1).every((b) => a.left >= b.right || b.left >= a.right || a.top >= b.bottom || b.top >= a.bottom));
+    }), { timeout: 40_000 }).toBe(true);
+  }
+  await expect(wing).toBeVisible({ timeout: 40_000 });
   const stage = page.locator('.car3d-stage');
   await stage.evaluate((e) => e.scrollIntoView({ block: 'center' })); // clear of the top bar
   // Measured from the car's own area, because the page still moves while the driver loads.
@@ -1428,15 +1435,12 @@ test('the flaps on the 3D car open and close, with a word on why', async ({ page
   await page.goto('#/car/HAM');
   const stage = page.locator('.car3d-stage');
   const picture = async () => (await stage.screenshot()).toString('base64');
-  await page.getByRole('button', { name: 'Halo' }).click({ timeout: 80_000 });
-  await page.getByRole('button', { name: 'Open the flaps' }).click();
-  // The whole car again, because the picked part hid the wings.
-  await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Straight mode' })).toBeVisible();
+  await page.getByRole('button', { name: 'Straight mode' }).click({ timeout: 80_000 });
+  await expect(page.locator('.car3d-text').last()).toContainText('lie flatter');
   await page.mouse.move(0, 0);
   const open = await picture();
-  await page.getByRole('button', { name: 'Close the flaps' }).click();
-  await expect(page.getByRole('heading', { name: 'Straight mode' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Corner mode' }).click();
+  await expect(page.locator('.car3d-text').last()).toContainText('flaps on both wings are closed');
   await expect.poll(picture, { timeout: 40_000 }).not.toBe(open); // slow without a graphics card
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
@@ -1447,9 +1451,9 @@ test('the air flow on the 3D car follows the speed, and says what it does at eac
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car and the air stand still
   await page.goto('#/car/HAM');
   await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
-  await page.getByRole('button', { name: 'Show the air' }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
   const text = page.locator('.car3d-text');
-  await expect(text).toContainText('about 4 times as hard as at 100 km/h');
+  await expect(text).toContainText('4 times as hard as at 100 km/h');
   // The car and the slider fit on one screen, clear of the phone's bottom menu.
   const speed = page.getByRole('slider', { name: 'Speed' });
   await expect(page.locator('.car3d-stage')).toBeInViewport({ ratio: 0.95 });
@@ -1459,13 +1463,14 @@ test('the air flow on the 3D car follows the speed, and says what it does at eac
   const picture = async () => (await page.locator('.car3d-stage').screenshot()).toString('base64');
   const slower = await picture();
   await speed.fill('300');
-  await expect(text).toContainText('about 9 times as hard');
+  await expect(text).toContainText('9 times as hard');
   await expect.poll(picture, { timeout: 40_000 }).not.toBe(slower); // slow without a graphics card
-  await page.getByRole('button', { name: 'Rear wing' }).click();
+  await page.getByRole('combobox', { name: 'Part', exact: true }).selectOption('Rear wing');
   await expect(text).toContainText('It throws the air up');
   // Pulled apart, the car has no air around it.
-  await page.getByRole('button', { name: 'Pull it apart' }).click();
-  await expect(page.getByRole('button', { name: 'Show the air' })).toBeVisible();
+  await page.getByRole('button', { name: 'Parts', exact: true }).click();
+  await expect(speed).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Put it together' })).toBeVisible();
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -1475,12 +1480,12 @@ test('the 3D car can drive in the real air of a race', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
   await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
-  await page.getByRole('button', { name: 'Show the air' }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
   const race = page.getByRole('combobox', { name: 'Race air' });
   // Only races that were held: Saudi Arabia's was cancelled, and Qatar's is still to come in the recording.
   await expect(race.locator('option')).toContainText(['Standard air', 'Australian Grand Prix']);
   await expect(race.locator('option', { hasText: /Saudi|Qatar/ })).toHaveCount(0);
-  const text = page.locator('.car3d-text');
+  const [text, numbers] = [page.locator('.car3d-text'), page.locator('.car3d-data')];
   await page.getByRole('slider', { name: 'Speed' }).fill('300');
   const picture = async () => (await page.locator('.car3d-stage').screenshot()).toString('base64');
   let standard = '';
@@ -1488,19 +1493,20 @@ test('the 3D car can drive in the real air of a race', async ({ page }) => {
   await race.selectOption('Las Vegas Grand Prix');
   await expect(text).toContainText('At the Las Vegas Grand Prix the air was 6% thinner than standard air', { timeout: 40_000 });
   // 300 km/h in standard air pushes with 434 kg on a square metre.
-  for (const number of ['Push per m²408 kg', 'Power27×', 'Density1.15 kg/m³', 'Temperature12 °C', 'Pressure945 mbar', 'Humidity32 %']) await expect(text).toContainText(number);
+  for (const number of ['Push408 kg/m²', 'Power27×', 'Density1.15 kg/m³', 'Top speed330 km/h', 'Wind3 km/h', 'Temperature12 °C']) await expect(numbers).toContainText(number);
+  await expect(page.locator('.car3d-note')).toContainText('945 mbar and 32% humidity');
   await expect.poll(picture, { timeout: 40_000 }).not.toBe(standard);
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await noSidewaysScroll(page);
   // Two cars share the same air, so there the choice is gone.
-  await page.getByRole('button', { name: 'Add a car behind' }).click();
+  await page.getByRole('button', { name: 'Slipstream' }).click();
   await expect(race).toHaveCount(0);
-  await page.getByRole('button', { name: 'Remove the car behind' }).click();
+  await page.getByRole('button', { name: 'Alone' }).click();
   // This race's readings are not in the recording, so they cannot load.
   await race.selectOption('Mexico City Grand Prix');
-  await expect(text).toContainText('Could not load the air readings, so this is standard air', { timeout: 40_000 });
-  await expect(text).toContainText('Push per m²434 kg');
+  await expect(page.locator('.car3d-side')).toContainText('Could not load the air readings, so this is standard air', { timeout: 40_000 });
+  await expect(numbers).toContainText('Push434 kg/m²');
   expect(errors).toEqual([]);
 });
 
@@ -1508,26 +1514,28 @@ test('a car behind the 3D car shows slipstream and dirty air', async ({ page }) 
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
-  await page.getByRole('button', { name: 'Show the air' }).click({ timeout: 80_000 });
-  await page.getByRole('button', { name: 'Add a car behind' }).click();
+  await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
   const [tow, dirty] = ['Slipstream', 'Dirty air'].map((name) => page.getByRole('button', { name }));
   const text = page.locator('.car3d-text');
+  await tow.click();
   await expect(tow).toHaveAttribute('aria-pressed', 'true');
   await expect(text).toContainText('less drag');
   // The flaps open only on straights.
-  await page.getByRole('button', { name: 'Open the flaps' }).click();
+  const flat = page.getByRole('button', { name: 'Straight mode' });
+  await flat.click();
   await dirty.click();
   await expect(text).toContainText('less grip');
-  await page.getByRole('button', { name: 'Open the flaps' }).click();
-  await expect(tow).toHaveAttribute('aria-pressed', 'true');
+  await expect(flat).toHaveCount(0);
+  await tow.click();
+  await expect(flat).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('slider', { name: 'Gap to the car behind' }).fill('100');
   await expect(text).toContainText('the effect is small');
   await noSidewaysScroll(page);
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   // Without the second car the parts are back.
-  await page.getByRole('button', { name: 'Remove the car behind' }).click();
-  await expect(page.getByRole('button', { name: 'Front wing' })).toBeVisible();
+  await page.getByRole('button', { name: 'Alone' }).click();
+  await expect(page.getByRole('combobox', { name: 'Part', exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

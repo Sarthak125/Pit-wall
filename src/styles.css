@@ -1501,16 +1501,29 @@ html { zoom: 1.1; }
 @media (min-width: 1100px) { .pick-face.team-flag { aspect-ratio: 5 / 2; } .pick-name { font-size: 24px; } }
 @media (prefers-reduced-motion: reduce) { .pick-card { transition: none; } .pick-card:hover, .pick-card:focus-visible { transform: none; } }
 
+/* A few choices side by side in one frame, one of them on. */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--inset); }
+.seg button { min-height: 44px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.seg button:hover:not(:disabled) { color: var(--text); }
+.seg button[aria-pressed='true'] { background: var(--raised-3); color: var(--text); font-weight: 600; }
+
 /* 3D car page */
-.car3d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.car3d-head h1 { margin: 0; }
-.car3d-head p { margin: 6px 0 0; }
+.car3d-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; padding-left: 14px; border-left: 4px solid; }
+/* As tall with only the loading text as with the link, so the car does not move down. */
+.car3d-head .kicker { min-height: 44px; }
+.car3d-head h1 { margin: 4px 0 0; font-family: var(--display); font-weight: 700; font-size: 44px; line-height: 1; }
 .car3d-pick { display: flex; flex-wrap: wrap; gap: 12px; }
 .car3d { padding: 0; overflow: hidden; }
+.car3d-view { position: relative; min-width: 0; }
 .car3d-stage { position: relative; scroll-margin-top: calc(72px + env(safe-area-inset-top)); height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
 .car3d-stage:active { cursor: grabbing; }
 .car3d-stage canvas { display: block; position: absolute; inset: 0; }
 .car3d-stage p { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+.car3d-angles { position: absolute; top: 12px; left: 12px; background: color-mix(in srgb, var(--inset) 80%, transparent); }
+.car3d-angles button { position: relative; min-height: 34px; padding: 0 12px; }
+/* Small to look at, but still 44px to tap. */
+.car3d-angles button::after { content: ''; position: absolute; inset: -7px 0; }
+.car3d-head .link { font: inherit; }
 .car3d-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; }
 .car3d-names svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .car3d-names line { stroke: var(--muted); stroke-width: 1; }
@@ -1518,46 +1531,83 @@ html { zoom: 1.1; }
 .car3d-names[hidden] { display: none; }
 .car3d-names :is(span, line) { transition: opacity 0.25s, visibility 0.25s; }
 .car3d-names .off { opacity: 0; visibility: hidden; }
-.car3d-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px 0; }
-.car3d-bar .select { margin-right: auto; }
-.car3d-speed { display: flex; align-items: center; gap: 12px; max-width: 65ch; margin-bottom: 6px; }
-.car3d-text .car3d-speed h2 { margin: 0; white-space: nowrap; }
-.car3d-speed input { flex: 1; min-width: 0; height: 44px; margin: -10px 0; accent-color: var(--blue-soft); }
-.car3d-speed .mono { white-space: nowrap; }
-.car3d-race { margin-bottom: 8px; font-size: 14px; white-space: nowrap; }
-.car3d-race .select { min-height: 44px; min-width: 0; }
-.car3d-data { max-width: 65ch; margin-bottom: 10px; }
-.car3d-data .stat { padding: 8px 10px; }
-.car3d-data .v { margin-top: 2px; font-size: 18px; }
-@media (max-width: 599px) { .car3d-data.stat-grid { gap: 6px; } .car3d-data .stat { padding: 6px 8px; } .car3d-data .v { font-size: 16px; } }
-.car3d-bar > div, .car3d-parts { display: flex; flex-wrap: wrap; gap: 8px; }
-.car3d-parts { position: relative; padding: 14px 16px 0; }
-.car3d-note { margin: 0; padding: 10px 16px 14px; font-size: 13px; }
-.car3d .tab, .car3d-parts .tab { min-height: 44px; }
-.car3d-parts .tab[aria-pressed='true'] { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
-.car3d-text { min-height: 104px; padding: 14px 16px 0; }
-.car3d-text h2 { margin: 0 0 6px; }
-.car3d-text p { margin: 0; max-width: 65ch; line-height: 1.6; }
-/* On phones the car, the parts and their text fit on one screen: the parts are one row to swipe. */
-@media (max-width: 599px), (max-height: 500px) {
-  .car3d-parts { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
-  .car3d-parts .tab { flex: none; }
+.car3d-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 16px; border-top: 1px solid var(--line); }
+.car3d-row { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 10px; }
+.car3d-row .select { width: 100%; min-height: 46px; }
+.car3d-row .seg i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border: 3px solid; border-radius: 50%; vertical-align: -2px; }
+.car3d-text h2 { margin: 0 0 6px; font-family: var(--display); font-size: 24px; font-weight: 600; }
+.car3d-text p { margin: 0; color: var(--text-2); line-height: 1.55; }
+.car3d-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; margin-top: auto; }
+.car3d-more button { position: relative; display: grid; gap: 2px; padding: 12px 36px 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--inset); text-align: left; cursor: pointer; }
+.car3d-more button::after { content: ''; position: absolute; top: 50%; right: 16px; width: 7px; height: 7px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); }
+.car3d-more button:hover:not(:disabled) { border-color: var(--hover-line); }
+.car3d-more span { color: var(--muted); font-size: 12px; }
+.car3d-parts { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.car3d-parts button { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--inset); color: var(--text-2); font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
+.car3d-parts button:hover { border-color: var(--hover-line); color: var(--text); }
+.car3d-parts button[aria-pressed='true'] { border-color: var(--text); background: var(--text); color: var(--bg); font-weight: 600; }
+.car3d-dial-top { display: flex; justify-content: space-between; align-items: baseline; }
+.car3d-dial-top .mono { color: var(--muted); font-size: 13px; }
+.car3d-dial-top b { color: var(--text); font-size: 28px; font-weight: 600; line-height: 1; }
+.car3d-dial input { display: block; appearance: none; width: 100%; height: 44px; margin: -6px 0 -10px; background: linear-gradient(90deg, var(--text) var(--at), var(--line-strong) var(--at)) center / 100% 4px no-repeat; cursor: pointer; }
+.car3d-dial input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border: 4px solid var(--card); border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--text); }
+.car3d-dial input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border: 4px solid var(--card); border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--text); }
+.car3d-scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; }
+/* One panel with thin lines between the numbers: the lines are the gaps. */
+.car3d-data { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--line); }
+.car3d-data > div { display: grid; gap: 3px; padding: 9px 12px; background: var(--inset); }
+.car3d-data span { color: var(--muted); font-size: 12px; }
+.car3d-data b { font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.car3d-data small { color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: -0.3px; }
+/* The air and the arrows are light, so their picture stays dark in the light theme too. */
+.windy .car3d-stage { background: radial-gradient(ellipse at 50% 60%, #262a33, #0f1215 75%); }
+.windy .car3d-angles { background: var(--inset); }
+.car3d-legend { position: absolute; right: 12px; bottom: 12px; left: 12px; justify-content: center; gap: 4px 14px; margin: 0; color: #c9ced6; pointer-events: none; }
+.car3d-legend i { width: 14px; height: 3px; border-radius: 2px; background: #8fd0ff; }
+.car3d-legend .messy { background: #ffe45c; }
+.car3d-legend :is(.down, .drag) { width: 10px; height: 10px; border-radius: 0; background: #fff; clip-path: polygon(35% 0, 65% 0, 65% 45%, 100% 45%, 50% 100%, 0 45%, 35% 45%); }
+.car3d-legend .drag { background: #ff6b5e; transform: rotate(-90deg); }
+.car3d-note { margin: 0; font-size: 12px; line-height: 1.5; }
+/* With room for it, the controls sit beside the car. */
+@media (min-width: 960px) {
+  .car3d { display: grid; grid-template-columns: minmax(0, 1fr) 372px; overflow: clip; }
+  /* In a low window the car fits below the top bar and stays there while the controls scroll. Divided, because the page is zoomed. */
+  .car3d-view { position: sticky; top: 72px; max-height: calc(100svh / 1.1 - 88px); }
+  .car3d-stage { height: 100%; max-height: none; }
+  /* As tall as the fullest panel, so the car stays the same size in all three. */
+  .car3d-side { border-top: 0; border-left: 1px solid var(--line); gap: 14px; min-height: 610px; }
+  .car3d-side :is(.seg button, .car3d-parts button) { min-height: 38px; }
+  .car3d-side .select { min-height: 44px; }
 }
 @media (max-width: 599px) {
-  .car3d-head { align-items: center; gap: 4px 12px; }
-  .car3d-head > div:first-child { display: contents; }
+  .car3d-head > div:first-child { width: 100%; }
+  .car3d-head h1 { font-size: 34px; }
   .car3d-pick { width: 100%; flex-wrap: nowrap; gap: 8px; }
   .car3d-pick > *, .car3d-pick .select { flex: 1; min-width: 0; }
-  .car3d-head h1 { width: 100%; }
-  .car3d-head p { flex: 1; margin: 0; }
   .car3d-head .field-label { display: none; }
-  .car3d-stage { max-height: max(180px, 100svh - 455px); }
-  .car3d-text { min-height: 164px; }
+  .car3d-stage { max-height: max(200px, 100svh - 455px); }
+  .car3d-angles { top: 8px; left: 8px; }
+  .car3d-angles button { min-height: 30px; padding: 0 8px; font-size: 12px; }
+  .car3d-more { display: none; }
+  .car3d-side { gap: 14px; padding: 12px; }
+  .car3d-data > div { padding: 8px 10px; }
+  .car3d-data b { font-size: 16px; }
 }
-/* A phone held sideways: the car on the left, the rest beside it. */
+@media (max-width: 359px) {
+  .car3d-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .car3d-angles button { padding: 0 5px; font-size: 11px; }
+}
+/* On phones the car, the parts and their text fit on one screen: the parts are one row to swipe. */
+@media (max-width: 599px), (max-height: 500px) {
+  .car3d-parts { display: flex; overflow-x: auto; padding-bottom: 4px; }
+  .car3d-parts button { flex: none; }
+}
+/* A phone held sideways: the car on the left, where it stays while the rest scrolls beside it. */
 @media (max-height: 500px) and (min-width: 600px) {
-  .car3d { display: grid; grid-template: repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); }
-  .car3d-stage { grid-row: 1 / -1; height: calc(100svh - 150px); max-height: none; }
+  .car3d { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); overflow: clip; }
+  .car3d-view { position: sticky; top: calc(72px + env(safe-area-inset-top)); align-self: start; }
+  .car3d-stage { height: calc(100svh - 168px); min-height: 0; max-height: none; }
+  .car3d-side { border-top: 0; border-left: 1px solid var(--line); min-height: 0; }
 }
 
 /* Safari ignores the height of a dropdown with the browser's own look, so all of them get ours, with a drawn arrow. */
