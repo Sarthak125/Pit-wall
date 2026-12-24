@@ -70,6 +70,8 @@ M = {
     'light': material('light', 'FF2A1F', 0.4),
     'number_side': material('number_side', 'FFFFFF', 0.5),
     'screen': material('screen', '6FD3FF', 0.4),
+    'red': material('red', 'E5241B', 0.4),
+    'green': material('green', '35C759', 0.4),
 }
 M['dark'].node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value = 0.08  # openings: almost no shine
 
@@ -240,11 +242,11 @@ def rounded(points, r=0.05, n=6):
     return out
 
 
-def tube(points, radius, mat, flat=1.0, smooth=True):
-    """A round (or flattened) tube along the points."""
+def tube(points, radius, mat, flat=1.0, smooth=True, detail=(5, 12)):
+    """A round (or flattened) tube along the points; detail is how fine it is around and along."""
     cu = bpy.data.curves.new('c', 'CURVE')
     cu.dimensions = '3D'
-    cu.bevel_depth, cu.bevel_resolution, cu.resolution_u, cu.use_fill_caps = radius, 5, 12, True
+    cu.bevel_depth, cu.bevel_resolution, cu.resolution_u, cu.use_fill_caps = radius, *detail, True
     sp = cu.splines.new('BEZIER' if smooth else 'POLY')
     pts = sp.bezier_points if smooth else sp.points
     pts.add(len(points) - 1)
@@ -289,8 +291,8 @@ def box(centre, size, mat, bevel=0.015):
     return o
 
 
-def cylinder(p1, p2, r, mat):
-    return tube([p1, p2], r, mat, smooth=False)
+def cylinder(p1, p2, r, mat, detail=(5, 12)):
+    return tube([p1, p2], r, mat, smooth=False, detail=detail)
 
 
 # ---------- the car ----------
@@ -301,30 +303,87 @@ def nose():
     return part('nose', loft(keys, ['team', 'body', 'white', 'carbon'], lambda x, a: 0 if 34 < a < 146 else 2 if 28 < a < 152 else 1, rings=50))
 
 
+# The steering wheel's own axes: X up its face, Y to the driver's left, Z towards the driver.
+WHEEL = Matrix.Translation((0.735, 0, 0.640)) @ Matrix.Rotation(math.radians(-62), 4, 'Y')
+
+
+def on_wheel(obs):
+    for o in obs:
+        o.data.transform(WHEEL)
+    return obs
+
+
+def steering_wheel():
+    """Our own layout, not a team's: a display, rev lights, buttons, three dials, grips and paddles."""
+    def both(outline):
+        return outline + [(x, -y) for x, y in reversed(outline)]
+
+    def block(x, y, z, h, w, mat, turn=0.0):
+        """A small flat block on the face, h up and w across."""
+        c, s_ = math.cos(turn), math.sin(turn)
+        return plate([(x + a * h / 2 * c - b * w / 2 * s_, y + a * h / 2 * s_ + b * w / 2 * c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 'z', z, 0.002, mat, 0)
+
+    def knob(x, y, z, high, r, mat):
+        return cylinder((x, y, z), (x, y, z + high), r, mat, (8, 1))
+    obs = [plate(rounded(both([(0.056, 0.055), (0.046, 0.104), (0.028, 0.098), (0.000, 0.084), (-0.034, 0.090), (-0.050, 0.086), (-0.064, 0.048)]), 0.012, 4), 'z', 0, 0.026, 'carbon'),
+           plate(rounded(both([(0.051, 0.052), (0.042, 0.096), (0.026, 0.090), (0.000, 0.076), (-0.034, 0.082), (-0.046, 0.079), (-0.059, 0.045)]), 0.010, 4), 'z', 0.0140, 0.003, 'pad', 0.001),
+           plate(rounded(both([(0.0395, 0.046), (-0.004, 0.046)]), 0.005, 4), 'z', 0.0165, 0.004, 'dark', 0)]
+    # The display: a gear number made of bars, and rows of bars where the readings would be. It shows nothing real.
+    top = 0.0190
+    obs += [block(0.018 + 0.0115 * k, 0, top, 0.003, 0.0125, 'screen') for k in (-1, 0, 1)]
+    obs += [block(0.018 + 0.0058 * i, 0.0070 * k, top, 0.0085, 0.003, 'screen') for i in (-1, 1) for k in (-1, 1)]
+    for k, (left, right, tone) in enumerate(((0.016, 0.020, 'green'), (0.020, 0.013, 'screen'), (0.012, 0.017, 'screen'))):
+        x = 0.031 - 0.0095 * k
+        obs += [block(x, 0.0405 - left / 2, top, 0.0042, left, tone), block(x, -0.0405 + right / 2, top, 0.0042, right, 'screen' if k else 'battery')]
+    obs += [block(0.0002, 0.0405 - 0.029, top, 0.003, 0.058, 'battery'), block(0.0002, -0.029, top, 0.003, 0.018, 'pad')]
+    obs += [block(0.0445, 0.0420 - 0.006 * k, 0.0165, 0.0040, 0.0042, ('green', 'red', 'screen')[k // 5]) for k in range(15)]
+    # Buttons in collars, both sides of the display and in a row below it.
+    for x, y, mats in ((0.034, 0.059, ('red', 'green')), (0.031, 0.079, ('battery', 'screen')), (0.013, 0.058, ('screen', 'battery')), (0.012, 0.0725, ('metal', 'metal')), (-0.0140, 0.068, ('green', 'red')), (-0.0135, 0.027, ('battery', 'metal'))):
+        for side, mat in zip((1, -1), mats):
+            obs += [knob(x, side * y, 0.015, 0.0035, 0.0073, 'dark'), knob(x, side * y, 0.015, 0.0065, 0.0053, mat)]
+    # Three dials with marks around them and a pointer.
+    for x, y, turn, mat in ((-0.036, 0.052, 0.5, 'red'), (-0.0345, 0, -0.35, 'battery'), (-0.036, -0.052, -0.9, 'screen')):
+        obs += [knob(x, y, 0.015, 0.0030, 0.0120, 'dark'), knob(x, y, 0.015, 0.0110, 0.0088, 'disc'), block(x + 0.0035 * math.cos(turn), y + 0.0035 * math.sin(turn), 0.0268, 0.0085, 0.0024, mat, turn)]
+        obs += [block(x + 0.0148 * math.cos(t), y + 0.0148 * math.sin(t), 0.0162, 0.0034, 0.0012, 'metal', t) for t in (math.radians(-120 + 30 * k) for k in range(9))]
+    for s in (1, -1):
+        obs += [tube([(0.040, s * 0.098, 0), (0.036, s * 0.122, 0.001), (0.004, s * 0.129, 0.003), (-0.030, s * 0.122, 0.001), (-0.042, s * 0.088, 0)], 0.0135, 'rubber', detail=(4, 6)),
+                plate(rounded([(0.034, s * 0.060), (0.040, s * 0.150), (0.006, s * 0.156), (0.000, s * 0.060)], 0.010, 4), 'z', -0.024, 0.003, 'metal', 0),
+                plate(rounded([(-0.012, s * 0.060), (-0.014, s * 0.142), (-0.040, s * 0.136), (-0.040, s * 0.060)], 0.010, 4), 'z', -0.024, 0.003, 'disc', 0)]
+    obs += [cylinder((0, 0, -0.010), (0, 0, -0.050), 0.026, 'metal'), cylinder((0, 0, -0.050), (0, 0, -0.300), 0.015, 'disc')]
+    return on_wheel(obs)
+
+
+def cockpit():
+    """What is fixed inside the car around the driver: a bucket seat, a switch panel each side and the mirrors' glass."""
+    def seat(u, v):
+        a = math.radians(45 * (v + 1))  # from the top of the back down and forwards to the front edge
+        side = 0.110 * abs(u) ** 4 * (1 - 0.35 * max(0, v))
+        return (0.165 + 0.445 * (1 - math.cos(a)) + side * math.cos(a), 0.192 * u, 0.655 - 0.205 * math.sin(a) + side * math.sin(a))
+    obs = [modify(patch(seat, 'pad', 24, 20), 'SOLIDIFY', thickness=0.010)]
+    for s in (1, -1):
+        obs.append(plate(rounded([(0.575, 0.575), (0.690, 0.575), (0.690, 0.645), (0.575, 0.645)], 0.010, 4), 'y', s * 0.2115, 0.010, 'pad', 0.002))
+        obs += [cylinder((x, s * 0.207, z), (x, s * 0.198, z), 0.0075, mat, (6, 1)) for x, z, mat in ((0.600, 0.626, 'red'), (0.632, 0.626, 'battery'), (0.664, 0.626, 'metal'), (0.600, 0.596, 'metal'), (0.632, 0.596, 'green'))]
+        obs += [cylinder((0.664, s * 0.207, 0.596), (0.664, s * 0.194, 0.596), 0.0115, 'disc', (6, 1)), box((0.8745, s * 0.49, 0.715), (0.002, 0.130, 0.036), 'metal', 0)]
+    return obs
+
+
 def monocoque():
     keys = [
         (1.555, 0, 0.478, 0.190, 0.168, 3.3, 0.18), (1.25, 0, 0.485, 0.225, 0.190, 3.2, 0.22), (0.95, 0, 0.445, 0.275, 0.245, 3.1, 0.28),
         (0.60, 0, 0.385, 0.320, 0.295, 3.2, 0.28), (0.20, 0, 0.375, 0.330, 0.305, 3.2, 0.25), (-0.15, 0, 0.370, 0.315, 0.300, 3.0, 0.20), (-0.45, 0, 0.350, 0.250, 0.265, 2.8, 0.10), (-0.78, 0, 0.310, 0.130, 0.190, 2.5, 0)]
     tub = loft(keys, ['team', 'body', 'white', 'carbon'], lambda x, a: 0 if 34 < a < 146 else 2 if 28 < a < 152 else 1, rings=70)
-    hole = loft([(0.95, 0, 0.74, 0.10, 0.16, 2.6, 0), (0.84, 0, 0.72, 0.19, 0.24, 2.8, 0), (0.50, 0, 0.70, 0.225, 0.28, 3, 0), (0.16, 0, 0.72, 0.215, 0.26, 3, 0), (0.06, 0, 0.74, 0.17, 0.20, 2.8, 0)], ['dark'], rings=24)
+    hole = loft([(0.95, 0, 0.74, 0.10, 0.16, 2.6, 0), (0.84, 0, 0.72, 0.19, 0.24, 2.8, 0), (0.50, 0, 0.70, 0.225, 0.28, 3, 0), (0.16, 0, 0.72, 0.215, 0.26, 3, 0), (0.06, 0, 0.74, 0.17, 0.20, 2.8, 0)], ['carbon', 'pad'], lambda x, a: 1 if 0.12 < x < 0.90 and (195 < a < 345) else 0, rings=24)
     finish(tub), finish(hole)
     modify(tub, 'BOOLEAN', object=hole, operation='DIFFERENCE', solver='EXACT', material_mode='TRANSFER')
     bpy.data.objects.remove(hole)
-    rim = tube([(0.93, 0, 0.690), (0.80, 0.185, 0.683), (0.50, 0.228, 0.676), (0.18, 0.218, 0.680), (0.08, 0.13, 0.690)], 0.013, 'carbon')
+    edge = [(0.08, 0.130, 0.690), (0.18, 0.218, 0.680), (0.50, 0.228, 0.676), (0.80, 0.203, 0.683), (0.93, 0.118, 0.688)]
+    rim = tube(edge + [(0.957, 0, 0.690)] + [(x, -y, z) for x, y, z in reversed(edge)], 0.013, 'carbon')
     rest = box((0.13, 0, 0.66), (0.10, 0.36, 0.13), 'carbon', 0.03)
     pad = tube([(0.52, 0.182, 0.664), (0.32, 0.180, 0.684), (0.165, 0.125, 0.700), (0.125, 0, 0.706), (0.165, -0.125, 0.700), (0.32, -0.180, 0.684), (0.52, -0.182, 0.664)], 0.030, 'pad')
-    # The steering wheel: a flat body with a screen, two rows of buttons and a grip each side, tilted towards the driver.
-    wheel = [plate(rounded([(-0.055, -0.085), (0.050, -0.105), (0.050, 0.105), (-0.055, 0.085)], 0.03), 'z', 0, 0.024, 'carbon'),
-             plate(rounded([(-0.002, -0.045), (0.036, -0.045), (0.036, 0.045), (-0.002, 0.045)], 0.006), 'z', 0.014, 0.006, 'screen', 0)]
-    wheel += [box((-0.030, y, 0.014), (0.014, 0.014, 0.008), m, 0.002) for y, m in ((-0.050, 'battery'), (-0.018, 'white'), (0.018, 'white'), (0.050, 'battery'))]
-    wheel += [tube([(0.045, s * 0.108, 0), (0, s * 0.122, 0.004), (-0.050, s * 0.105, 0)], 0.016, 'pad') for s in (1, -1)]
-    tilt = Matrix.Translation((0.735, 0, 0.640)) @ Matrix.Rotation(math.radians(-62), 4, 'Y')
-    for o in wheel:
-        o.data.transform(tilt)
     mirrors = []
     for s in (1, -1):
         mirrors += [cylinder((0.86, s * 0.25, 0.63), (0.90, s * 0.44, 0.70), 0.007, 'carbon'), box((0.90, s * 0.49, 0.715), (0.05, 0.15, 0.05), 'team', 0.016)]
-    return part('monocoque', tub, rim, mirror(rim), rest, pad, *wheel, *mirrors)
+    return part('monocoque', tub, rim, rest, pad, *steering_wheel(), *cockpit(), *mirrors)
 
 
 def head(az, el, k=1.0):
@@ -358,11 +417,30 @@ def driver():
         return (0.36 + 1.012 * 0.135 * c * math.cos(t), y, 0.735 + 1.012 * 0.128 * c * math.sin(t))
     bits = [shell, patch(visor(84, 21, 1.010), 'dark'), patch(visor(80, 17.5, 1.026), 'glass'), patch(stripe, 'team', 24, 4),
             patch(lambda u, v: head(17 * u, -34 + 4 * v, 1.010), 'dark', 8, 2)]
-    # Shoulders, arms and belts, mostly hidden by the cockpit sides, and the neck support the helmet is tethered to.
-    bits.append(loft([(0.52, 0, 0.490, 0.090, 0.045, 2.6, 0), (0.45, 0, 0.515, 0.160, 0.082, 2.6, 0), (0.35, 0, 0.525, 0.198, 0.100, 2.6, 0), (0.25, 0, 0.530, 0.192, 0.098, 2.6, 0), (0.18, 0, 0.530, 0.140, 0.075, 2.6, 0)], ['team'], rings=16))
+    # Shoulders, belts, arms, legs and gloves, and the neck support the helmet is tethered to.
+    chest = [(0.52, 0, 0.490, 0.090, 0.045, 2.6, 0), (0.45, 0, 0.515, 0.160, 0.082, 2.6, 0), (0.35, 0, 0.525, 0.198, 0.100, 2.6, 0), (0.25, 0, 0.530, 0.192, 0.098, 2.6, 0), (0.18, 0, 0.530, 0.140, 0.075, 2.6, 0)]
+    bits.append(loft(chest, ['team'], rings=16))
+
+    def belt(s):
+        def point(u, v):
+            t = (u + 1) / 2
+            y = s * (0.088 - 0.060 * t) + 0.017 * v
+            x, _, zc, hw, hh, n, _ = spline(chest, (0.52 - (0.182 + 0.323 * t)) / 0.34)
+            return (x, y, zc + hh * (1 - min(1, abs(y) / hw) ** n) ** (1 / n) + 0.004)
+        return patch(point, 'battery', 16, 2)
+    bits.append(cylinder((0.500, 0, 0.532), (0.516, 0, 0.541), 0.024, 'metal', (4, 1)))
     for s in (1, -1):
-        bits += [tube([(0.37, s * 0.165, 0.575), (0.54, s * 0.172, 0.560), (0.67, s * 0.118, 0.610)], 0.034, 'team'), tube([(0.655, s * 0.122, 0.606), (0.71, s * 0.108, 0.630)], 0.036, 'dark'),
-                 tube([(0.24, s * 0.075, 0.632), (0.35, s * 0.080, 0.630), (0.47, s * 0.055, 0.590)], 0.012, 'carbon')]
+        bits += [belt(s), tube([(0.37, s * 0.165, 0.575), (0.54, s * 0.172, 0.560), (0.655, s * 0.140, 0.600)], 0.034, 'team'),
+                 tube([(0.24, s * 0.075, 0.632), (0.35, s * 0.080, 0.630), (0.47, s * 0.055, 0.590)], 0.012, 'carbon'),
+                 tube([(0.42, s * 0.085, 0.485), (0.72, s * 0.105, 0.520), (0.95, s * 0.085, 0.475), (1.16, s * 0.070, 0.440)], 0.050, 'team', detail=(5, 8)),
+                 tube([(1.12, s * 0.070, 0.440), (1.20, s * 0.070, 0.445), (1.23, s * 0.070, 0.530)], 0.040, 'pad', detail=(5, 6))]
+        # A glove: cuff and palm, four fingers round the front of the grip and a thumb on the wheel's face.
+        glove = [tube([(-0.085, s * 0.134, 0.052), (-0.045, s * 0.140, 0.030), (0.000, s * 0.146, 0.016), (0.028, s * 0.142, 0.010)], 0.0215, 'white', detail=(4, 6)),
+                 tube([(-0.030, s * 0.140, 0.030), (-0.004, s * 0.122, 0.028), (0.014, s * 0.104, 0.023)], 0.0095, 'white', detail=(3, 6))]
+        for k in range(4):
+            x = 0.031 - 0.0185 * k
+            glove.append(tube([(x, s * (0.127 + 0.0235 * math.cos(a)), 0.0235 * math.sin(a)) for a in map(math.radians, (50, 0, -60, -120, -180, -225))], 0.0092, 'white', detail=(3, 4)))
+        bits += on_wheel(glove)
     bits.append(tube([(0.46, 0.080, 0.618), (0.33, 0.092, 0.642), (0.235, 0.055, 0.662), (0.215, 0, 0.668), (0.235, -0.055, 0.662), (0.33, -0.092, 0.642), (0.46, -0.080, 0.618)], 0.015, 'carbon'))
     return part('driver', *bits)
 

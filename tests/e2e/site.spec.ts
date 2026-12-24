@@ -1503,10 +1503,21 @@ test('the 3D car can drive in the real air of a race', async ({ page }) => {
   await page.getByRole('button', { name: 'Slipstream' }).click();
   await expect(race).toHaveCount(0);
   await page.getByRole('button', { name: 'Alone' }).click();
+  await expect(race).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('when the air of a race cannot load, the 3D car says so and keeps standard air', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
+  await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
+  await page.getByRole('slider', { name: 'Speed' }).fill('300');
   // This race's readings are not in the recording, so they cannot load.
-  await race.selectOption('Mexico City Grand Prix');
+  await page.getByRole('combobox', { name: 'Race air' }).selectOption('Mexico City Grand Prix');
   await expect(page.locator('.car3d-side')).toContainText('Could not load the air readings, so this is standard air', { timeout: 40_000 });
-  await expect(numbers).toContainText('Push434 kg/m²');
+  await expect(page.locator('.car3d-data')).toContainText('Push434 kg/m²');
   expect(errors).toEqual([]);
 });
 
