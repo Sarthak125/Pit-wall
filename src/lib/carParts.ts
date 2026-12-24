@@ -17,6 +17,26 @@ export const CAR_PARTS = {
 
 export type CarPart = keyof typeof CAR_PARTS;
 
+/** What the air does at each part. The parts inside the car have none. */
+export const CAR_AIR: Partial<Record<CarPart, string>> = {
+  front_wing: 'The air meets this first. It speeds up under the wing, where the pressure drops, and that pulls the front of the car down.',
+  nose: 'It splits the air: some goes over the car and some goes under it.',
+  suspension: 'The arms are flat and smooth, so the air slips past them on its way to the sidepods and the floor.',
+  wheels: 'Open wheels leave a wide trail of messy air behind them, the yellow lines, and that slows the car down.',
+  halo: 'The air has to go around the bar, and leaves it a little messier than it came.',
+  driver: 'The helmet sits in the air stream, so it is shaped to let the air pass smoothly to the engine cover.',
+  sidepods: 'Some air goes in to cool the car. The rest follows the outside, down and in towards the back.',
+  floor: 'The gap to the road is small, so the air speeds up and its pressure drops. That sucks the car down. At the back it spreads out again through the diffuser.',
+  engine_cover: 'It guides the air smoothly to the rear wing. The opening at the top takes some in for the engine.',
+  rear_wing: 'It throws the air up, and that pushes the car down. With the flap open it throws up less: less grip, but less drag and a smaller trail.',
+};
+
+/** What a car close behind another one gains on a straight and loses in a corner. */
+export const CAR_BEHIND = {
+  tow: ['Slipstream', 'On a straight, the car in front pushes the air aside, so the grey car behind has less of it to push through. Its red arrow is shorter: less drag, so it goes faster and can pull out to pass.'],
+  corner: ['Dirty air', 'In a corner, the messy air spoils the grey car’s wings and floor. Its white arrows are shorter: less grip, so it has to slow down more. It also slides, which wears its tyres and makes them hot.'],
+} as const;
+
 /** Model objects that belong to a part with another name: the wheels are one part, and flaps and numbers go with what they sit on. */
 const BELONGS: Record<string, CarPart> = { front_flap_l: 'front_wing', front_flap_r: 'front_wing', rear_flap: 'rear_wing', number_panel: 'nose', number_side: 'engine_cover' };
 export const partOf = (object: string) => BELONGS[object] ?? ((object.startsWith('wheel') ? 'wheels' : object) as CarPart);

@@ -4,8 +4,8 @@ import { ErrorBox } from '../components/States';
 import { useFavourite } from '../hooks/useFavourite';
 import { useDriverStandings, useResults } from '../hooks/useSeason';
 import { carPaint, type CarPaint } from '../lib/carPaint';
-import { CAR_PARTS, type CarPart } from '../lib/carParts';
-import type { CarScene, CarView } from '../lib/carScene';
+import { CAR_AIR, CAR_BEHIND, CAR_PARTS, type CarPart } from '../lib/carParts';
+import type { CarScene, CarView, Follow } from '../lib/carScene';
 import { carHref, driverHref, useRouteParam } from '../lib/router';
 import { useSettings } from '../lib/settings';
 import { teamColour, TYRE } from '../lib/teams';
@@ -50,8 +50,15 @@ export function Car3D() {
   // Until 2025 the front wing did not move, and the rear flap had its own rules (DRS).
   const movable = Number(year) >= 2026;
   const straight = open && movable;
+  const [air, setAir] = useState(false);
+  const [speed, setSpeed] = useState(200);
+  const [behind, setBehind] = useState<Follow | null>(null);
+  const [gap, setGap] = useState(0);
+  const gapName = gap < 30 ? 'close' : gap < 70 ? 'middle' : 'far';
   const [tyres, setTyres] = useState<keyof typeof TYRES>('SOFT');
   const [part, setPart] = useState<CarPart | null>(null);
+  /** From the side the arrows are easiest to compare. On a small phone the button is so far down that the car is partly off the screen. */
+  const showSide = () => { car?.view('side'); host.current!.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const pick = (p: CarPart | null) => setPart((was) => (was === p ? null : p));
 
   useEffect(() => {
@@ -78,6 +85,9 @@ export function Car3D() {
   useEffect(() => car?.paint(JSON.parse(paintKey) as CarPaint, number), [car, paintKey, number]);
   useEffect(() => car?.tyres(TYRES[tyres]), [car, tyres]);
   useEffect(() => car?.explode(apart), [car, apart]);
+  // With two cars in the picture everything is small, so the arrows are at their longest.
+  useEffect(() => car?.air(air ? (behind ? 300 : speed) : null), [car, air, speed, behind]);
+  useEffect(() => car?.follow(behind, gap / 100), [car, behind, gap]);
   useEffect(() => car?.flaps(straight), [car, straight]);
   useEffect(() => {
     car?.select(part);
@@ -123,18 +133,34 @@ export function Car3D() {
             </p>
           )}
         </div>
-        <div className="car3d-parts" ref={row} role="group" aria-label="Choose a part">
-          {PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
+        <div className="car3d-parts" ref={row} role="group" aria-label={behind ? 'Choose what to compare' : 'Choose a part'}>
+          {/* The flaps open only on straights. */}
+          {behind ? (Object.keys(CAR_BEHIND) as Follow[]).map((b) => <button key={b} className="tab" aria-pressed={behind === b} onClick={() => { setBehind(b); if (b === 'corner') setOpen(false); }}>{CAR_BEHIND[b][0]}</button>)
+            : PARTS.map((p) => <button key={p} className="tab" aria-pressed={part === p} disabled={!car} onClick={() => pick(p)}>{CAR_PARTS[p][0]}</button>)}
         </div>
-        <div role="status" className="car3d-text">
-          {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{CAR_PARTS[part][1]}</p></>
-            : straight ? <><h2>Straight mode</h2><p>The flaps on both wings lie flatter, so the air slows the car less and it goes faster. Drivers can use this on the straights marked for it. For corners the flaps close again, to press the car onto the track.</p></>
-            : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
+        <div className="car3d-text">
+          {air && !part && (
+            <div className="car3d-speed">
+              <h2>{behind ? 'Gap' : 'Air flow'}</h2>
+              {behind ? <input key="gap" type="range" aria-label="Gap to the car behind" min={0} max={100} step={10} value={gap} aria-valuetext={gapName} onChange={(e) => setGap(Number(e.target.value))} />
+                : <input key="speed" type="range" aria-label="Speed" min={100} max={300} step={10} value={speed} aria-valuetext={`${speed} km/h`} onChange={(e) => setSpeed(Number(e.target.value))} />}
+              <span className="mono">{behind ? gapName : `${speed} km/h`}</span>
+            </div>
+          )}
+          <div role="status">
+            {part ? <><h2>{CAR_PARTS[part][0]}</h2><p>{(air && CAR_AIR[part]) || CAR_PARTS[part][1]}</p></>
+              : behind ? <p>{CAR_BEHIND[behind][1]} {gap < 70 ? 'The closer it is, the bigger the effect.' : 'This far back, the effect is small.'}</p>
+              : air ? <p>{speed === 100 ? 'At twice this speed the air pushes four times as hard.' : `The air pushes about ${+((speed / 100) ** 2).toFixed(1)} times as hard as at 100 km/h.`} White arrows press the car down, the red one holds it back. Blue air is smooth, yellow is messy.{straight && ' With the flaps open, only the floor arrow keeps its length.'}</p>
+              : straight ? <><h2>Straight mode</h2><p>The flaps on both wings lie flatter, so the air slows the car less and it goes faster. Drivers can use this on the straights marked for it. For corners the flaps close again, to press the car onto the track.</p></>
+              : <p className="muted">Tap a part, or pick one above, to see it on its own and read what it does.</p>}
+          </div>
         </div>
         <div className="car3d-bar">
-          <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => setApart(!apart)}>{apart ? 'Put it together' : 'Pull it apart'}</button>
+          <button className="btn primary" aria-pressed={apart} disabled={!car} onClick={() => { setApart(!apart); setAir(false); setBehind(null); }}>{apart ? 'Put it together' : 'Pull it apart'}</button>
           {/* A picked part hides the rest of the car, the wings included. */}
-          {movable && <button className="btn" aria-pressed={open} disabled={!car} onClick={() => { setOpen(!open); setPart(null); }}>{open ? 'Close the flaps' : 'Open the flaps'}</button>}
+          {movable && <button className="btn" aria-pressed={open} disabled={!car} onClick={() => { setOpen(!open); setPart(null); if (behind) setBehind('tow'); }}>{open ? 'Close the flaps' : 'Open the flaps'}</button>}
+          <button className="btn" aria-pressed={air} disabled={!car} onClick={() => { if (!air) showSide(); setAir(!air); setApart(false); setPart(null); setBehind(null); }}>{air ? 'Hide the air' : 'Show the air'}</button>
+          {air && <button className="btn" aria-pressed={!!behind} onClick={() => { showSide(); setBehind(behind ? null : 'tow'); setPart(null); }}>{behind ? 'Remove the car behind' : 'Add a car behind'}</button>}
           <select className="select" aria-label="Tyres" value={tyres} disabled={!car} onChange={(e) => setTyres(e.target.value as keyof typeof TYRES)}>
             {(Object.keys(TYRES) as (keyof typeof TYRES)[]).map((t) => <option key={t} value={t}>{TYRE[t].name} tyres</option>)}
           </select>
@@ -142,7 +168,7 @@ export function Car3D() {
             {VIEWS.map(([v, label]) => <button key={v} className="tab" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
           </div>
         </div>
-        <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.</p>
+        <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{air && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{behind && ' The gap is drawn shorter than in a race.'}</p>
       </section>
       <Footer />
     </>

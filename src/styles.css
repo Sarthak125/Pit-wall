@@ -1507,7 +1507,7 @@ html { zoom: 1.1; }
 .car3d-head p { margin: 6px 0 0; }
 .car3d-pick { display: flex; flex-wrap: wrap; gap: 12px; }
 .car3d { padding: 0; overflow: hidden; }
-.car3d-stage { position: relative; height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
+.car3d-stage { position: relative; scroll-margin-top: calc(72px + env(safe-area-inset-top)); height: clamp(270px, 46vw, 520px); max-height: max(270px, 100svh - 500px); background: radial-gradient(ellipse at 50% 60%, var(--raised-3), var(--inset) 75%); cursor: grab; }
 .car3d-stage:active { cursor: grabbing; }
 .car3d-stage canvas { display: block; position: absolute; inset: 0; }
 .car3d-stage p { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
@@ -1520,6 +1520,10 @@ html { zoom: 1.1; }
 .car3d-names .off { opacity: 0; visibility: hidden; }
 .car3d-bar { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 16px 0; }
 .car3d-bar .select { margin-right: auto; }
+.car3d-speed { display: flex; align-items: center; gap: 12px; max-width: 65ch; margin-bottom: 6px; }
+.car3d-text .car3d-speed h2 { margin: 0; white-space: nowrap; }
+.car3d-speed input { flex: 1; min-width: 0; height: 44px; margin: -10px 0; accent-color: var(--blue-soft); }
+.car3d-speed .mono { white-space: nowrap; }
 .car3d-bar > div, .car3d-parts { display: flex; flex-wrap: wrap; gap: 8px; }
 .car3d-parts { position: relative; padding: 14px 16px 0; }
 .car3d-note { margin: 0; padding: 10px 16px 14px; font-size: 13px; }

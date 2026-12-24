@@ -11,11 +11,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
+import { createAir, createArrows } from './carAir';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top';
+
+export type Follow = 'tow' | 'corner';
 
 export interface CarScene {
   paint: (paint: CarPaint, number: string) => void;
@@ -24,6 +27,13 @@ export interface CarScene {
   flaps: (open: boolean) => void;
   select: (part: CarPart | null) => void;
   view: (v: CarView) => void;
+  /** The air streaming around the car at this speed in km/h, or null for none. */
+  air: (speed: number | null) => void;
+  /**
+   * A second car behind this one, or null for none: 'tow' shows what it gains on a straight, 'corner' what it loses in a corner.
+   * `gap` is 0 for right behind and 1 for far back.
+   */
+  follow: (what: Follow | null, gap: number) => void;
   /** The colour of the band on the tyres. */
   tyres: (colour: string) => void;
   dispose: () => void;
@@ -35,7 +45,11 @@ const VIEWS: Record<CarView, Vector3> = {
   rear: new Vector3(-6.4, 2.6, -4.6).normalize(),
   top: new Vector3(0, 8, -0.01).normalize(),
 };
-const CENTRE = new Vector3(0.1, 0.4, 0);
+/** The middle of the car. */
+const MIDDLE = new Vector3(0.1, 0.4, 0);
+/** From one car to the next when they touch, and the smallest and largest gap drawn: shorter than in a race, or they would not fit the picture. */
+const CAR_LENGTH = 5.4;
+const GAP = [1.4, 4.4];
 
 /** The turn when the page opens: from this far round (radians) to the front view, in this many milliseconds. */
 const SWEEP = 1.7;
@@ -162,6 +176,17 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     return { object, name, hinge, home: object.position.clone(), away: new Vector3(x, z, -y), corners, meshes };
   });
 
+  // The car behind: the same shape in plain grey and without a number, so nobody takes it for another team's.
+  const plain = new MeshStandardMaterial({ color: '#69727f', roughness: 0.6 });
+  materials.add(plain);
+  const twin = gltf.scene.clone();
+  const paints = new Set<Material>(painted.map((p) => p.material));
+  twin.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    if (numbers[o.material.name]) o.visible = false;
+    else if (paints.has(o.material)) o.material = plain;
+  });
+
   // A soft shadow under the car.
   const blob = Object.assign(document.createElement('canvas'), { width: 256, height: 128 });
   const b2 = blob.getContext('2d')!;
@@ -192,6 +217,12 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   shadow.add(light);
   shadow.rotation.x = -Math.PI / 2;
   scene.add(new Group().add(shadow));
+  const air = createAir();
+  const arrows = createArrows();
+  const arrows2 = createArrows();
+  const second = new Group().add(twin, new Group().add(shadow.clone()), air.second, arrows2.group);
+  second.visible = false;
+  scene.add(air.mesh, arrows.group, air.wake, second);
 
   // The names, drawn over the picture. The buttons under the car say the same, so screen readers skip these.
   const layer = Object.assign(document.createElement('div'), { className: 'car3d-names', hidden: true });
@@ -208,9 +239,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     return { name, x, y, z, text, line, point: new Vector3(), behind: false, hidden: false, row: -1, at: -1, box: null as Box | null };
   });
 
+  const centre = MIDDLE.clone();
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
   const controls = new OrbitControls(camera, canvas);
-  controls.target.copy(CENTRE);
+  controls.target.copy(centre);
   controls.enablePan = false;
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.04;
@@ -225,6 +257,17 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let apartTo = 0;
   let open = 0;
   let openTo = 0;
+  let speed: number | null = null;
+  let force = 0;
+  let following: Follow | null = null;
+  /** What changes when a car joins behind, each on its way to the value in `followTo`: is it there, how far back, and how much of each force shows. */
+  const follow = { there: 0, gap: 0, down: 1, drag: 1 };
+  const followTo = { ...follow };
+  /** How close the car behind is, from 1 right behind to 0.25 far back: the closer, the messier its air. */
+  const close = () => 1 - 0.75 * follow.gap;
+  const distance = () => CAR_LENGTH + GAP[0] + (GAP[1] - GAP[0]) * follow.gap;
+  /** Air that nobody can see is not worth the battery. */
+  let onScreen = true;
   let turnTo: Vector3 | null = null;
   let frame = 0;
   /** How much of the opening turn is left, 1 to 0. It starts with the first paint, and any touch ends it. */
@@ -297,14 +340,28 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let fit = 1;
   /** Keeps the car filling the picture and in the middle of it, from every side, while a visitor's own zoom is kept. */
   function frameCar() {
-    camera.lookAt(CENTRE);
+    camera.lookAt(centre);
     const [right, up, back] = [new Vector3(), new Vector3(), new Vector3()];
     camera.matrixWorld.compose(camera.position, camera.quaternion, camera.scale).extractBasis(right, up, back);
     const tall = Math.tan((camera.fov * Math.PI) / 360);
-    const seen = parts.flatMap((p) => p.corners.map((c) => {
-      const q = c.clone().addScaledVector(p.away, apart).sub(CENTRE);
+    const inView = (point: Vector3) => {
+      const q = point.sub(centre);
       return [q.dot(right) / (tall * camera.aspect), q.dot(up) / tall, q.dot(back)];
-    }));
+    };
+    const seen = parts.flatMap((p) => p.corners.map((c) => inView(c.clone().addScaledVector(p.away, apart))));
+    // With the air on, the trail behind the car and the longest arrows belong in the picture too.
+    const show = air.uniforms.uShow.value;
+    if (show) {
+      for (const [x, y, z] of [[-2.5 - 1.1 * show, 0.2, 0.5], [-2.5 - 1.1 * show, 1 + 0.45 * show, 0.5], [-2.3, 1 + 0.85 * show, 0.1], [2.45, 0.3 + 0.9 * show, 0.6]]) {
+        seen.push(inView(new Vector3(x, y, z)), inView(new Vector3(x, y, -z)));
+      }
+    }
+    // The car behind counts from the start, so the picture widens smoothly while it drives up.
+    if (follow.there) {
+      const back = distance() * follow.there;
+      seen.push(inView(new Vector3(-3.3 - back, 0.55, 0))); // its drag arrow
+      seen.push(...parts.flatMap((p) => p.corners.map((c) => inView(new Vector3(c.x - back, c.y, c.z)))));
+    }
     // The car's edges in the picture (-1 to 1) from this far away.
     const edges = (d: number, axis: 0 | 1) => {
       const at = seen.map((q) => q[axis] / (d - q[2]));
@@ -317,10 +374,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       if (([0, 1] as const).every((axis) => edges(d, axis)[1] - edges(d, axis)[0] < 1.8)) far = d;
       else near = d;
     }
-    const zoomed = camera.position.distanceTo(CENTRE) / fit;
+    const zoomed = camera.position.distanceTo(centre) / fit;
     const [x, y] = ([0, 1] as const).map((axis) => (edges(far, axis)[0] + edges(far, axis)[1]) / 2 / zoomed);
     fit = far;
-    camera.position.sub(CENTRE).setLength(fit * zoomed).add(CENTRE);
+    camera.position.sub(centre).setLength(fit * zoomed).add(centre);
     controls.minDistance = fit * 0.65;
     controls.maxDistance = fit * 1.5;
     // The size given here also sets the picture's shape, so it has to be the real one.
@@ -339,8 +396,43 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       open = near(open, openTo);
       place();
     }
+    const { uShow, uOpen, uTime, uStill } = air.uniforms;
+    const showTo = speed ? 1 : 0;
+    uShow.value = Math.abs(showTo - uShow.value) < 0.01 ? showTo : uShow.value + (showTo - uShow.value) * step;
+    uOpen.value = open;
+    uStill.value = calm.matches;
+    // Slowed down a lot, or it would be a blur: real air passes the whole car in a tenth of a second at 200 km/h.
+    uTime.value = (uTime.value + (Math.min(50, elapsed) / 1000) * ((speed ?? 100) / 125)) % 1000;
+    air.mesh.visible = uShow.value > 0;
+    const forceTo = speed ? (speed / 100) ** 2 : 0;
+    force = Math.abs(forceTo - force) < 0.01 ? forceTo : force + (forceTo - force) * step;
+    let settling = false;
+    for (const k of ['there', 'gap', 'down', 'drag'] as const) {
+      if (follow[k] === followTo[k]) continue;
+      follow[k] = Math.abs(followTo[k] - follow[k]) < 0.002 ? followTo[k] : follow[k] + (followTo[k] - follow[k]) * step;
+      settling = true;
+    }
+    const thick = 1 + 0.8 * follow.there; // two cars are smaller in the picture
+    arrows.set(force, open, picked, follow.down, follow.drag, thick);
+    second.visible = follow.there > 0;
+    air.wake.visible = second.visible;
+    air.second.visible = second.visible;
+    if (second.visible) {
+      second.position.x = -distance() - 12 * (1 - follow.there); // it drives in from behind
+      air.behind.uShow.value = uShow.value * follow.there ** 3;
+      air.behind.uDirty.value = close();
+      air.wake.position.x = -3.2;
+      air.wake.scale.x = distance() - 3.2 - 1.6;
+      // How much it gains and loses is drawn by hand, like the rest of the air.
+      arrows2.set(force * follow.there, open, null, follow.down * (1 - 0.6 * close()), follow.drag * (1 - 0.6 * close()), thick);
+    }
+    // The picture turns around the middle of both cars.
+    const shift = MIDDLE.x - (distance() / 2) * follow.there - centre.x;
+    centre.x += shift;
+    camera.position.x += shift;
+    controls.target.copy(centre);
     if (turnTo) {
-      const offset = camera.position.clone().sub(CENTRE);
+      const offset = camera.position.clone().sub(centre);
       const to = turnTo.clone().multiplyScalar(fit);
       const length = offset.length() + (to.length() - offset.length()) * step;
       offset.lerp(to, step);
@@ -348,13 +440,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       if (offset.length() < 0.35 * length) offset.z -= length;
       offset.setLength(length);
       if (offset.distanceTo(to) < 0.03) { offset.copy(to); turnTo = null; }
-      camera.position.copy(CENTRE).add(offset);
+      camera.position.copy(centre).add(offset);
     }
     if (sweep) {
       // The first frames are slow (the graphics card is still getting ready), so no frame counts for more than 50 ms.
       sweep = Math.max(0, sweep - Math.min(50, elapsed) / SWEEP_MS);
-      const zoom = camera.position.distanceTo(CENTRE);
-      camera.position.copy(VIEWS.front).applyAxisAngle(camera.up, SWEEP * sweep * sweep).multiplyScalar(zoom).add(CENTRE);
+      const zoom = camera.position.distanceTo(centre);
+      camera.position.copy(VIEWS.front).applyAxisAngle(camera.up, SWEEP * sweep * sweep).multiplyScalar(zoom).add(centre);
     }
     const moving = controls.update();
     frameCar();
@@ -363,7 +455,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     renderer.render(scene, camera);
-    let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo;
+    let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo || settling || uShow.value !== showTo || force !== forceTo || (!!speed && onScreen && !calm.matches);
     // The names appear as the car comes apart.
     const named = Math.max(0, (apart - 0.6) / 0.4);
     layer.style.opacity = String(named);
@@ -396,6 +488,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       object.position.addScaledVector(away, apart);
     }
     shadow.position.y = 0.005 - 0.6 * apart;
+    parts.forEach(({ object }, i) => { twin.children[i].position.copy(object.position); twin.children[i].quaternion.copy(object.quaternion); });
   }
 
   const resize = () => {
@@ -406,11 +499,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     renderer.setSize(w, h);
     invalidate();
   };
-  camera.position.copy(VIEWS.front).add(CENTRE);
+  camera.position.copy(VIEWS.front).add(centre);
   resize();
   place();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
+  const watcher = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; if (onScreen) invalidate(); });
+  watcher.observe(host);
   controls.addEventListener('change', invalidate);
   controls.addEventListener('start', () => { sweep = 0; turnTo = null; invalidate(); });
 
@@ -418,7 +513,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let down: { x: number; y: number } | null = null;
   const press = (e: PointerEvent) => { down = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; };
   const release = (e: PointerEvent) => {
-    if (!down || !e.isPrimary || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
+    if (following || !down || !e.isPrimary || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) return;
     const r = canvas.getBoundingClientRect();
     // From 0 to 1, because the page is zoomed on wide screens and the names are placed in unzoomed pixels.
     const [fx, fy] = [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
@@ -486,6 +581,12 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       invalidate();
     },
     view(v) { sweep = 0; turnTo = VIEWS[v]; invalidate(); },
+    air(kmh) { speed = kmh; invalidate(); },
+    follow(what, gap) {
+      following = what;
+      Object.assign(followTo, { there: what ? 1 : 0, gap, down: what === 'tow' ? 0 : 1, drag: what === 'corner' ? 0 : 1 });
+      invalidate();
+    },
     tyres(colour) {
       for (const m of materials) if (m.name === 'band') (m as MeshStandardMaterial).color.set(colour);
       invalidate();
@@ -494,6 +595,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       cancelAnimationFrame(frame);
       frame = -1;
       observer.disconnect();
+      watcher.disconnect();
+      air.dispose();
+      arrows.dispose();
+      arrows2.dispose();
       controls.dispose();
       host.removeEventListener('wheel', wheel, { capture: true });
       for (const p of parts) for (const m of p.meshes) m.mesh.geometry.dispose();
