@@ -16,7 +16,7 @@ import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
-export type CarView = 'front' | 'side' | 'rear' | 'top';
+export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit';
 
 export type Follow = 'tow' | 'corner';
 
@@ -39,7 +39,8 @@ export interface CarScene {
   dispose: () => void;
 }
 
-const VIEWS: Record<CarView, Vector3> = {
+type Outside = Exclude<CarView, 'cockpit'>;
+const VIEWS: Record<Outside, Vector3> = {
   front: new Vector3(6.6, 2.4, -4.6).normalize(),
   side: new Vector3(0, 0.9, -8).normalize(),
   rear: new Vector3(-6.4, 2.6, -4.6).normalize(),
@@ -47,6 +48,15 @@ const VIEWS: Record<CarView, Vector3> = {
 };
 /** The middle of the car. */
 const MIDDLE = new Vector3(0.1, 0.4, 0);
+/** How wide the camera sees, in degrees: around the car, and in the cockpit. */
+const LENS = 30;
+const WIDE = 50;
+/** The cockpit view: from just above the driver's visor to the steering wheel. */
+const SEAT = new Vector3(0.46, 0.93, 0);
+const WHEEL = new Vector3(0.735, 0.64, 0);
+/** The way in and out bends around this point above the back of the car, so the camera does not go through the halo. */
+const OVER = new Vector3(-2.5, 3, -2);
+const FLIGHT_MS = 1600;
 /** From one car to the next when they touch, and the smallest and largest gap drawn: shorter than in a race, or they would not fit the picture. */
 const CAR_LENGTH = 5.4;
 const GAP = [1.4, 4.4];
@@ -240,12 +250,11 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   });
 
   const centre = MIDDLE.clone();
-  const camera = new PerspectiveCamera(30, 1, 0.1, 60);
+  const camera = new PerspectiveCamera(LENS, 1, 0.05, 60);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(centre);
   controls.enablePan = false;
   controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI / 2 - 0.04;
   // A finger moving up or down scrolls the page; sideways turns the car.
   canvas.style.touchAction = 'pan-y';
   // The mouse wheel scrolls the page too. Only a pinch (which browsers send as ctrl + wheel) zooms.
@@ -270,6 +279,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   /** Air that nobody can see is not worth the battery. */
   let onScreen = true;
   let turnTo: Vector3 | null = null;
+  /** In the cockpit, or on the way in. */
+  let seated = false;
+  /** The camera's way into or out of the cockpit, with `t` from 0 to 1. */
+  let flight: { from: Shot; via: Vector3; to: CarView; t: number } | null = null;
   let frame = 0;
   /** How much of the opening turn is left, 1 to 0. It starts with the first paint, and any touch ends it. */
   let sweep: number | null = null;
@@ -339,6 +352,61 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     return moving;
   }
 
+  /** What the camera shows: from where, looking at what, how wide, and how far the picture is shifted. */
+  interface Shot { from: Vector3; at: Vector3; lens: number; x: number; y: number }
+  function lens(degrees: number, x: number, y: number) {
+    camera.fov = degrees;
+    // The size given here also sets the picture's shape, so it has to be the real one.
+    camera.setViewOffset(camera.aspect, 1, x, y, camera.aspect, 1);
+  }
+  const shot = (): Shot => ({ from: camera.position.clone(), at: controls.target.clone(), lens: camera.fov, x: camera.view?.offsetX ?? 0, y: camera.view?.offsetY ?? 0 });
+  /** Drops what is left of a turn. Pushed against a limit it would wait there, and go off in the next view. */
+  function settle() {
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+  }
+  function fly(to: CarView) {
+    flight = { from: shot(), via: seated && to === 'cockpit' ? SEAT : OVER, to, t: 0 };
+    settle();
+    seated = to === 'cockpit';
+    controls.enabled = false;
+  }
+  /** One step of the flight. The end is worked out again each time, because the car can come apart on the way. */
+  function flyOn({ from, via, to, t }: NonNullable<typeof flight>) {
+    if (to === 'cockpit') {
+      camera.position.copy(SEAT);
+      controls.target.copy(WHEEL);
+      lens(WIDE, 0, 0);
+    } else {
+      camera.position.copy(VIEWS[to]).multiplyScalar(fit).add(centre);
+      controls.target.copy(centre);
+      camera.fov = LENS;
+      frameCar();
+    }
+    if (t < 1) {
+      const end = shot();
+      const u = t * t * (3 - 2 * t);
+      const mix = (a: number, b: number) => a + (b - a) * u;
+      camera.position.lerpVectors(from.from, via, u).lerp(via.clone().lerp(end.from, u), u);
+      controls.target.lerpVectors(from.at, end.at, u);
+      lens(mix(from.lens, end.lens), mix(from.x, end.x), mix(from.y, end.y));
+    } else {
+      flight = null;
+      controls.enabled = true;
+      limit();
+    }
+    camera.lookAt(controls.target);
+  }
+  /** How far a visitor can turn and zoom: all around the car (`frameCar` sets how close), but in the cockpit only as far as the helmet and the halo leave room. */
+  function limit() {
+    const back = -Math.PI / 2;
+    Object.assign(controls, seated
+      ? { minAzimuthAngle: back - 0.5, maxAzimuthAngle: back + 0.5, minPolarAngle: 0.4, maxPolarAngle: 0.95, minDistance: 0.28, maxDistance: 0.46 }
+      : { minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI / 2 - 0.04 });
+  }
+  limit();
+
   /** The camera distance at which the car fills the picture, from where the camera is now. */
   let fit = 1;
   /** Keeps the car filling the picture and in the middle of it, from every side, while a visitor's own zoom is kept. */
@@ -383,9 +451,33 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     camera.position.sub(centre).setLength(fit * zoomed).add(centre);
     controls.minDistance = fit * 0.65;
     controls.maxDistance = fit * 1.5;
-    // The size given here also sets the picture's shape, so it has to be the real one.
-    const { aspect } = camera;
-    camera.setViewOffset(aspect, 1, (x * aspect) / 2, -y / 2, aspect, 1);
+    lens(LENS, (x * camera.aspect) / 2, -y / 2);
+  }
+
+  /** One step of turning around the car. Says whether it still moves. */
+  function orbit(shift: number, step: number, elapsed: number) {
+    camera.position.x += shift;
+    controls.target.copy(centre);
+    if (turnTo) {
+      const offset = camera.position.clone().sub(centre);
+      const to = turnTo.clone().multiplyScalar(fit);
+      const length = offset.length() + (to.length() - offset.length()) * step;
+      offset.lerp(to, step);
+      // Opposite views would swing through the car: go around its side instead.
+      if (offset.length() < 0.35 * length) offset.z -= length;
+      offset.setLength(length);
+      if (offset.distanceTo(to) < 0.03) { offset.copy(to); turnTo = null; }
+      camera.position.copy(centre).add(offset);
+    }
+    if (sweep) {
+      // The first frames are slow (the graphics card is still getting ready), so no frame counts for more than 50 ms.
+      sweep = Math.max(0, sweep - Math.min(50, elapsed) / SWEEP_MS);
+      const zoom = camera.position.distanceTo(centre);
+      camera.position.copy(VIEWS.front).applyAxisAngle(camera.up, SWEEP * sweep * sweep).multiplyScalar(zoom).add(centre);
+    }
+    const moving = controls.update();
+    frameCar();
+    return moving;
   }
 
   function draw(now: number) {
@@ -432,27 +524,14 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     // The picture turns around the middle of both cars.
     const shift = MIDDLE.x - (distance() / 2) * follow.there - centre.x;
     centre.x += shift;
-    camera.position.x += shift;
-    controls.target.copy(centre);
-    if (turnTo) {
-      const offset = camera.position.clone().sub(centre);
-      const to = turnTo.clone().multiplyScalar(fit);
-      const length = offset.length() + (to.length() - offset.length()) * step;
-      offset.lerp(to, step);
-      // Opposite views would swing through the car: go around its side instead.
-      if (offset.length() < 0.35 * length) offset.z -= length;
-      offset.setLength(length);
-      if (offset.distanceTo(to) < 0.03) { offset.copy(to); turnTo = null; }
-      camera.position.copy(centre).add(offset);
-    }
-    if (sweep) {
-      // The first frames are slow (the graphics card is still getting ready), so no frame counts for more than 50 ms.
-      sweep = Math.max(0, sweep - Math.min(50, elapsed) / SWEEP_MS);
-      const zoom = camera.position.distanceTo(centre);
-      camera.position.copy(VIEWS.front).applyAxisAngle(camera.up, SWEEP * sweep * sweep).multiplyScalar(zoom).add(centre);
-    }
-    const moving = controls.update();
-    frameCar();
+    let moving = !!flight;
+    if (flight) {
+      flight.t = calm.matches ? 1 : Math.min(1, flight.t + elapsed / FLIGHT_MS);
+      flyOn(flight);
+    } else if (seated) {
+      moving = controls.update();
+      if (!moving) settle();
+    } else moving = orbit(shift, step, elapsed);
     // Always from behind the car as you see it, so its outline is lit from every side. From above there is no behind.
     const { x, z } = camera.position;
     edge.position.set(-x, 3.5, -z);
@@ -498,7 +577,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     camera.aspect = w / h;
-    frameCar();
+    if (seated) lens(WIDE, 0, 0);
+    else if (!flight) frameCar();
     renderer.setSize(w, h);
     invalidate();
   };
@@ -574,7 +654,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       sweep ??= calm.matches ? 0 : 1;
       invalidate();
     },
-    explode(on) { if (on) sweep = 0; apartTo = on ? 1 : 0; invalidate(); },
+    explode(on) { if (on) sweep = 0; if (on && seated) fly('front'); apartTo = on ? 1 : 0; invalidate(); },
     flaps(on) { openTo = on ? 1 : 0; invalidate(); },
     select(part) {
       if (part) sweep = 0;
@@ -583,7 +663,13 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
       invalidate();
     },
-    view(v) { sweep = 0; turnTo = VIEWS[v]; invalidate(); },
+    view(v) {
+      sweep = 0;
+      turnTo = null;
+      if (v === 'cockpit' || seated || flight) fly(v);
+      else turnTo = VIEWS[v];
+      invalidate();
+    },
     air(kmh, thickness = 1) { speed = kmh; density = thickness; invalidate(); },
     follow(what, gap) {
       following = what;

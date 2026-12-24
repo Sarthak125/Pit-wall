@@ -242,8 +242,8 @@ def rounded(points, r=0.05, n=6):
     return out
 
 
-def tube(points, radius, mat, flat=1.0, smooth=True, detail=(5, 12)):
-    """A round (or flattened) tube along the points; detail is how fine it is around and along."""
+def tube(points, radius, mat, flat=1.0, smooth=True, detail=(5, 12), ends=1.0):
+    """A round (or flattened) tube along the points; detail is how fine it is around and along, ends how thick its ends are."""
     cu = bpy.data.curves.new('c', 'CURVE')
     cu.dimensions = '3D'
     cu.bevel_depth, cu.bevel_resolution, cu.resolution_u, cu.use_fill_caps = radius, *detail, True
@@ -256,6 +256,7 @@ def tube(points, radius, mat, flat=1.0, smooth=True, detail=(5, 12)):
             q.handle_left_type = q.handle_right_type = 'AUTO'
         else:
             q.co = (*p, 1)
+    pts[0].radius = pts[-1].radius = ends
     ob = bpy.data.objects.new('o', cu)
     scene.collection.objects.link(ob)
     activate(ob)
@@ -435,11 +436,11 @@ def driver():
                  tube([(0.42, s * 0.085, 0.485), (0.72, s * 0.105, 0.520), (0.95, s * 0.085, 0.475), (1.16, s * 0.070, 0.440)], 0.050, 'team', detail=(5, 8)),
                  tube([(1.12, s * 0.070, 0.440), (1.20, s * 0.070, 0.445), (1.23, s * 0.070, 0.530)], 0.040, 'pad', detail=(5, 6))]
         # A glove: cuff and palm, four fingers round the front of the grip and a thumb on the wheel's face.
-        glove = [tube([(-0.085, s * 0.134, 0.052), (-0.045, s * 0.140, 0.030), (0.000, s * 0.146, 0.016), (0.028, s * 0.142, 0.010)], 0.0215, 'white', detail=(4, 6)),
-                 tube([(-0.030, s * 0.140, 0.030), (-0.004, s * 0.122, 0.028), (0.014, s * 0.104, 0.023)], 0.0095, 'white', detail=(3, 6))]
+        glove = [tube([(-0.085, s * 0.134, 0.052), (-0.045, s * 0.140, 0.030), (0.000, s * 0.146, 0.016), (0.026, s * 0.143, 0.011), (0.040, s * 0.138, 0.006)], 0.0215, 'white', detail=(5, 5), ends=0.8),
+                 tube([(-0.040, s * 0.142, 0.030), (-0.010, s * 0.127, 0.031), (0.008, s * 0.110, 0.027), (0.015, s * 0.102, 0.024)], 0.0105, 'white', detail=(5, 4), ends=0.45)]
         for k in range(4):
             x = 0.031 - 0.0185 * k
-            glove.append(tube([(x, s * (0.127 + 0.0235 * math.cos(a)), 0.0235 * math.sin(a)) for a in map(math.radians, (50, 0, -60, -120, -180, -225))], 0.0092, 'white', detail=(3, 4)))
+            glove.append(tube([(x, s * (0.127 + 0.0235 * math.cos(a)), 0.0235 * math.sin(a)) for a in map(math.radians, (50, 0, -60, -120, -180, -215, -240))], 0.0098, 'white', detail=(5, 3), ends=0.45))
         bits += on_wheel(glove)
     bits.append(tube([(0.46, 0.080, 0.618), (0.33, 0.092, 0.642), (0.235, 0.055, 0.662), (0.215, 0, 0.668), (0.235, -0.055, 0.662), (0.33, -0.092, 0.642), (0.46, -0.080, 0.618)], 0.015, 'carbon'))
     return part('driver', *bits)

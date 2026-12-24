@@ -19,7 +19,7 @@ const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 /** The tyre is black in both themes, so hard is always white here. */
 const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
 const TYRE_WORDS = { SOFT: 'The most grip, but it wears out fastest.', MEDIUM: 'Between the other two: some grip, some life.', HARD: 'The least grip, but it lasts the longest.' };
-const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
+const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top'], ['cockpit', 'Cockpit']];
 type Mode = 'car' | 'parts' | 'air';
 
 /** A few choices side by side, one of them on. */
@@ -216,7 +216,7 @@ export function Car3D() {
             )}
           </div>
           <div className="car3d-angles seg" role="group" aria-label="View from">
-            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => car?.view(v)}>{label}</button>)}
+            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
           </div>
           {air && (
             <div className="legend car3d-legend">

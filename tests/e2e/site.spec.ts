@@ -1446,6 +1446,43 @@ test('the flaps on the 3D car open and close, with a word on why', async ({ page
   expect(errors).toEqual([]);
 });
 
+test('the 3D car has a view into the cockpit, with the whole car together', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the camera is there at once
+  await page.goto('#/car/HAM');
+  await page.getByRole('button', { name: 'Parts', exact: true }).click({ timeout: 80_000 });
+  await page.getByRole('button', { name: 'Cockpit' }).click();
+  await expect(page.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('the 3D car comes out of the cockpit the way it went in', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
+  const stage = page.locator('.car3d-stage');
+  const picture = async () => (await stage.screenshot()).toString('base64');
+  const view = async (name: string) => { await page.getByRole('button', { name, exact: true }).click({ timeout: 80_000 }); await page.mouse.move(0, 0); };
+  await view('Front');
+  let front = '';
+  await expect.poll(async () => { const was = front; front = await picture(); return front === was; }, { timeout: 40_000 }).toBe(true);
+  await view('Cockpit');
+  await expect.poll(picture, { timeout: 40_000 }).not.toBe(front);
+  // Turned as far as it goes there: what is left of that turn must not carry over to the next view.
+  const box = (await stage.boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const to of [-150, -10, -170]) await page.mouse.move(x + to, y, { steps: 3 });
+  await page.mouse.up();
+  await view('Front');
+  await expect.poll(picture, { timeout: 40_000 }).toBe(front);
+  expect(errors).toEqual([]);
+});
+
 test('the air flow on the 3D car follows the speed, and says what it does at each part', async ({ page }) => {
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car and the air stand still
@@ -1476,6 +1513,7 @@ test('the air flow on the 3D car follows the speed, and says what it does at eac
 });
 
 test('the 3D car can drive in the real air of a race', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
@@ -1499,11 +1537,6 @@ test('the 3D car can drive in the real air of a race', async ({ page }) => {
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await noSidewaysScroll(page);
-  // Two cars share the same air, so there the choice is gone.
-  await page.getByRole('button', { name: 'Slipstream' }).click();
-  await expect(race).toHaveCount(0);
-  await page.getByRole('button', { name: 'Alone' }).click();
-  await expect(race).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -1528,8 +1561,11 @@ test('a car behind the 3D car shows slipstream and dirty air', async ({ page }) 
   await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
   const [tow, dirty] = ['Slipstream', 'Dirty air'].map((name) => page.getByRole('button', { name }));
   const text = page.locator('.car3d-text');
+  const race = page.getByRole('combobox', { name: 'Race air' });
+  await expect(race).toBeVisible({ timeout: 40_000 }); // it comes with the calendar
   await tow.click();
   await expect(tow).toHaveAttribute('aria-pressed', 'true');
+  await expect(race).toHaveCount(0); // two cars share the same air, so there the choice is gone
   await expect(text).toContainText('less drag');
   // The flaps open only on straights.
   const flat = page.getByRole('button', { name: 'Straight mode' });
