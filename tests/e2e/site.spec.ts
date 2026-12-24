@@ -1295,14 +1295,23 @@ for (const theme of ['dark', 'light']) {
   });
 }
 
-test('the 3D car loads, comes apart and explains its parts', async ({ page }) => {
+// Three short tests: as one it ran into the time limit on a machine without a graphics card. Only this one keeps the opening turn on.
+test('the 3D car loads and comes apart', async ({ page }) => {
   const errors = await setUp(page);
   await page.goto('#/car/HAM');
   await expect(page.getByRole('heading', { name: "Hamilton's car in 3D" })).toBeVisible({ timeout: 40_000 });
   await page.getByRole('button', { name: 'Pull it apart' }).click({ timeout: 40_000 });
   await expect(page.getByRole('button', { name: 'Put it together' })).toBeVisible();
   await expect(page.locator('.car3d-stage canvas')).toBeVisible();
-  await page.getByRole('button', { name: 'Battery' }).click();
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('the 3D car explains the part you pick, with the car and the text on one screen', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
+  await page.getByRole('button', { name: 'Battery' }).click({ timeout: 40_000 });
   await expect(page.getByRole('heading', { name: 'Battery' })).toBeVisible();
   // Picking a part, even the last in the row, keeps the car and the text on the screen, clear of the phone's bottom menu.
   await page.getByRole('button', { name: 'Rear wing' }).click();
@@ -1310,10 +1319,17 @@ test('the 3D car loads, comes apart and explains its parts', async ({ page }) =>
   const nav = await page.locator('.bottomnav').boundingBox();
   const text = (await page.locator('.car3d-text p').boundingBox())!;
   expect(text.y + text.height).toBeLessThanOrEqual(nav?.y ?? page.viewportSize()!.height);
-  await page.getByLabel('Driver', { exact: true }).selectOption('VER');
-  await expect(page.getByRole('heading', { name: "Verstappen's car in 3D" })).toBeVisible();
+  await noSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test('the driver dropdown switches the 3D car to another driver', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
   // Lawson went from Racing Bulls to Red Bull and back.
-  await page.getByLabel('Driver', { exact: true }).selectOption('LAW');
+  await page.getByLabel('Driver', { exact: true }).selectOption('LAW', { timeout: 40_000 });
+  await expect(page.getByRole('heading', { name: "Lawson's car in 3D" })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.car3d-head')).toContainText('Racing Bulls · #30', { timeout: 40_000 });
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
@@ -1344,6 +1360,7 @@ test('the team dropdown switches the 3D car to another team', async ({ page }) =
   // The two dropdowns follow each other.
   await page.getByLabel('Driver', { exact: true }).selectOption('VER');
   await expect(team.locator('option:checked')).toHaveText('Red Bull');
+  await expect(page.getByRole('heading', { name: "Verstappen's car in 3D" })).toBeVisible({ timeout: 20_000 });
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
