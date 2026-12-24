@@ -632,7 +632,7 @@ html { zoom: 1.1; }
   .brand-mark { height: 22px; width: 8px; }
   .topbar-tools { gap: 6px; flex-wrap: nowrap; }
   .field-label { display: none; }
-  .topbar .select { min-height: 40px; max-width: 128px; padding: 0 6px; }
+  .topbar .select { min-height: 40px; max-width: 128px; padding-left: 6px; }
   .icon-btn { width: 40px; height: 40px; }
   .main { padding: 12px 12px calc(84px + env(safe-area-inset-bottom)); }
   .card { padding: 14px; }
@@ -783,7 +783,7 @@ html { zoom: 1.1; }
 }
 /* Very narrow phones: room for the logo plus season, refresh, help and settings on one row. */
 @media (max-width: 380px) {
-  .topbar .select { max-width: 112px; font-size: 12px; padding: 0 4px; }
+  .topbar .select { max-width: 112px; font-size: 12px; padding-left: 4px; }
   .topbar .icon-btn { width: 38px; height: 40px; }
   .brand { gap: 6px; }
   .brand-name { font-size: 18px; }
@@ -1548,4 +1548,16 @@ html { zoom: 1.1; }
 @media (max-height: 500px) and (min-width: 600px) {
   .car3d { display: grid; grid-template: repeat(3, auto) 1fr / minmax(0, 1.2fr) minmax(0, 1fr); }
   .car3d-stage { grid-row: 1 / -1; height: calc(100svh - 150px); max-height: none; }
+}
+
+/* Safari ignores the height of a dropdown with the browser's own look, so all of them get ours, with a drawn arrow. */
+:is(select.select, select.input, .dc-toolbar select) {
+  appearance: none; padding-right: 26px; text-overflow: ellipsis; background-repeat: no-repeat; background-size: 5px 5px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+  background-position: right 14px center, right 9px center;
+}
+@media (max-width: 599px) { .topbar .select { padding-right: 17px; background-position: right 9px center, right 4px center; } }
+/* A phone held sideways: the page keeps clear of the camera cut-out. */
+@media (min-width: 600px) and (max-width: 959px) {
+  .topbar, .main { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 }

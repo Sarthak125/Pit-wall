@@ -258,8 +258,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   function placeNames(step: number) {
     const { clientWidth: w, clientHeight: h } = host;
     const room = Math.round((w * h) / 18000);
-    const shown = names.filter((n) => (picked ? n.name === picked : !n.hidden)).slice(0, room);
     const at = new Map(names.map((n) => { const v = n.point.clone().project(camera); return [n, [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h]]; }));
+    const inside = ([x, y]: number[]) => x > 0 && x < w && y > 0 && y < h; // zoomed in, a part can be out of the picture
+    const shown = names.filter((n) => (picked ? n.name === picked : !n.hidden) && inside(at.get(n)!)).slice(0, room);
     let moving = false;
     const taken: Box[] = [];
     for (const n of names) {

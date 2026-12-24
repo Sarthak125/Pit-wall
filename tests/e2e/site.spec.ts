@@ -1386,6 +1386,11 @@ test('the pulled-apart 3D car names its parts, and tapping a name picks the part
   await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   await expect(page.locator('.car3d-parts [aria-pressed="true"]')).toHaveText('Rear wing');
   await expect(names).toHaveText(['Rear wing'], { timeout: 20_000 });
+  // Zoomed in until the wing is out of the picture, its name goes too.
+  await page.keyboard.down('Control'); // how browsers send a pinch
+  await page.mouse.wheel(0, -4800);
+  await page.keyboard.up('Control');
+  await expect(names).toHaveCount(0, { timeout: 20_000 });
   await noSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

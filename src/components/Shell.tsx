@@ -136,12 +136,15 @@ export function Shell({ route, live, children }: { route: Route; live: boolean; 
   );
 }
 
+/** The "unofficial" sentences are Formula 1's own wording for fan sites (formula1.com, Guidelines, "Internet"): keep them as they are. */
 export function Footer() {
   return (
     <footer className="footer">
       Data: <a href="https://openf1.org" target="_blank" rel="noreferrer">OpenF1</a> (live timing) and{' '}
       <a href="https://github.com/jolpica/jolpica-f1" target="_blank" rel="noreferrer">Jolpica-F1</a> (results and standings). Times
-      are in your local time zone. Unofficial fan project, not affiliated with Formula 1. <a href={href('help')}>How to use Pit Wall</a>
+      are in your local time zone. This website is unofficial and is not associated in any way with the
+      Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks
+      of Formula One Licensing B.V. <a href={href('help')}>How to use Pit Wall</a>
     </footer>
   );
 }
