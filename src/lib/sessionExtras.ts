@@ -42,6 +42,22 @@ export function tempsFromWeather(weather: Weather[]): TempPoint[] {
   );
 }
 
+export interface RaceAir { /** °C */ temp: number; /** mbar, at the track itself (not worked back to sea level) */ pressure: number; /** % */ humidity: number; /** 1 for standard air: sea level, 15 °C, dry. */ density: number }
+
+/** The average air between a session's start and end, and how thick that makes it. Null without usable readings. */
+export function averageAir(weather: Weather[], start: string, end: string): RaceAir | null {
+  const from = Date.parse(start), to = Date.parse(end);
+  const ok = (v: unknown, min: number, max: number) => typeof v === 'number' && v >= min && v <= max;
+  const used = weather.filter((w) => Date.parse(w.date) >= from && Date.parse(w.date) <= to && ok(w.air_temperature, -20, 60) && ok(w.pressure, 600, 1100) && ok(w.humidity, 0, 100));
+  if (!used.length) return null;
+  const mean = (k: 'air_temperature' | 'pressure' | 'humidity') => used.reduce((sum, w) => sum + w[k], 0) / used.length;
+  const [temp, pressure, humidity] = [mean('air_temperature'), mean('pressure'), mean('humidity')];
+  // The gas law for dry air and water vapour, with Tetens' formula for how much vapour the air can hold.
+  const vapour = (humidity / 100) * 6.1078 * 10 ** ((7.5 * temp) / (temp + 237.3));
+  const kgPerM3 = (100 * ((pressure - vapour) / 287.05 + vapour / 461.5)) / (temp + 273.15);
+  return { temp, pressure, humidity, density: kgPerM3 / 1.225 };
+}
+
 /** The same from Formula 1's live feed (WeatherDataSeries: every reading since the session's timing started). */
 export function tempsFromFeed(series: any): TempPoint[] {
   return despike(list(series?.Series)

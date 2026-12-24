@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lap, Weather } from '../../src/api/openf1';
-import { bestSectors, despike, lapClock, tempChange, tempsFromFeed, tempsFromWeather, topSpeeds } from '../../src/lib/sessionExtras';
+import { averageAir, bestSectors, despike, lapClock, tempChange, tempsFromFeed, tempsFromWeather, topSpeeds } from '../../src/lib/sessionExtras';
 
 const lap = (driver: number, n: number, s: [number | null, number | null, number | null]): Lap =>
   ({ date_start: null, driver_number: driver, lap_number: n, lap_duration: null, duration_sector_1: s[0], duration_sector_2: s[1], duration_sector_3: s[2], is_pit_out_lap: false });
@@ -24,6 +24,23 @@ describe('temperature through the session', () => {
       { at: Date.parse('2026-11-29T16:01:00Z'), track: 30.1, air: 24 },
     ]);
     expect(tempsFromFeed(undefined)).toEqual([]);
+  });
+});
+
+describe('the air during a race', () => {
+  const [start, end] = ['2026-11-01T20:00:00+00:00', '2026-11-01T22:00:00+00:00'];
+  const air = (temp: number, pressure: number, humidity: number, date = '2026-11-01T21:00:00+00:00') => ({ date, air_temperature: temp, pressure, humidity }) as Weather;
+  it('is 1 for standard air, a quarter less in Mexico City, and less when humid', () => {
+    expect(averageAir([air(15, 1013.25, 0)], start, end)!.density).toBeCloseTo(1, 3);
+    expect(averageAir([air(24.2, 784, 40)], start, end)!.density).toBeCloseTo(0.745, 2); // OpenF1's average for the 2026 race
+    expect(averageAir([air(30, 1010, 90)], start, end)!.density).toBeLessThan(averageAir([air(30, 1010, 10)], start, end)!.density);
+  });
+  it('averages only good readings from the race itself, and says so when there are none', () => {
+    const before = air(40, 1000, 10, '2026-11-01T19:30:00+00:00');
+    const broken = [air(20, 0, 50), { ...air(20, 1000, 50), humidity: null } as unknown as Weather];
+    expect(averageAir([before, ...broken, air(20, 1000, 40), air(22, 1002, 60)], start, end)).toMatchObject({ temp: 21, pressure: 1001, humidity: 50 });
+    expect(averageAir([before, ...broken], start, end)).toBeNull();
+    expect(averageAir([], start, end)).toBeNull();
   });
 });
 

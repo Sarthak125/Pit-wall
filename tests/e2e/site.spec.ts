@@ -1470,6 +1470,40 @@ test('the air flow on the 3D car follows the speed, and says what it does at eac
   expect(errors).toEqual([]);
 });
 
+test('the 3D car can drive in the real air of a race', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
+  await page.getByRole('button', { name: 'Show the air' }).click({ timeout: 80_000 });
+  const race = page.getByRole('combobox', { name: 'Race air' });
+  // Only races that were held: Saudi Arabia's was cancelled, and Qatar's is still to come in the recording.
+  await expect(race.locator('option')).toContainText(['Standard air', 'Australian Grand Prix']);
+  await expect(race.locator('option', { hasText: /Saudi|Qatar/ })).toHaveCount(0);
+  const text = page.locator('.car3d-text');
+  await page.getByRole('slider', { name: 'Speed' }).fill('300');
+  const picture = async () => (await page.locator('.car3d-stage').screenshot()).toString('base64');
+  let standard = '';
+  await expect.poll(async () => { const was = standard; standard = await picture(); return standard === was; }, { timeout: 80_000 }).toBe(true); // until the arrows stand still
+  await race.selectOption('Las Vegas Grand Prix');
+  await expect(text).toContainText('At the Las Vegas Grand Prix the air was 6% thinner than standard air', { timeout: 40_000 });
+  // 300 km/h in standard air pushes with 434 kg on a square metre.
+  for (const number of ['Push per m²408 kg', 'Power27×', 'Density1.15 kg/m³', 'Temperature12 °C', 'Pressure945 mbar', 'Humidity32 %']) await expect(text).toContainText(number);
+  await expect.poll(picture, { timeout: 40_000 }).not.toBe(standard);
+  const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await noSidewaysScroll(page);
+  // Two cars share the same air, so there the choice is gone.
+  await page.getByRole('button', { name: 'Add a car behind' }).click();
+  await expect(race).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove the car behind' }).click();
+  // This race's readings are not in the recording, so they cannot load.
+  await race.selectOption('Mexico City Grand Prix');
+  await expect(text).toContainText('Could not load the air readings, so this is standard air', { timeout: 40_000 });
+  await expect(text).toContainText('Push per m²434 kg');
+  expect(errors).toEqual([]);
+});
+
 test('a car behind the 3D car shows slipstream and dirty air', async ({ page }) => {
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });

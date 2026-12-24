@@ -27,8 +27,8 @@ export interface CarScene {
   flaps: (open: boolean) => void;
   select: (part: CarPart | null) => void;
   view: (v: CarView) => void;
-  /** The air streaming around the car at this speed in km/h, or null for none. */
-  air: (speed: number | null) => void;
+  /** The air streaming around the car at this speed in km/h, or null for none. `density` is 1 for standard air. */
+  air: (speed: number | null, density?: number) => void;
   /**
    * A second car behind this one, or null for none: 'tow' shows what it gains on a straight, 'corner' what it loses in a corner.
    * `gap` is 0 for right behind and 1 for far back.
@@ -258,6 +258,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let open = 0;
   let openTo = 0;
   let speed: number | null = null;
+  let density = 1;
   let force = 0;
   let following: Follow | null = null;
   /** What changes when a car joins behind, each on its way to the value in `followTo`: is it there, how far back, and how much of each force shows. */
@@ -404,7 +405,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     // Slowed down a lot, or it would be a blur: real air passes the whole car in a tenth of a second at 200 km/h.
     uTime.value = (uTime.value + (Math.min(50, elapsed) / 1000) * ((speed ?? 100) / 125)) % 1000;
     air.mesh.visible = uShow.value > 0;
-    const forceTo = speed ? (speed / 100) ** 2 : 0;
+    const forceTo = speed ? (speed / 100) ** 2 * density : 0;
     force = Math.abs(forceTo - force) < 0.01 ? forceTo : force + (forceTo - force) * step;
     let settling = false;
     for (const k of ['there', 'gap', 'down', 'drag'] as const) {
@@ -581,7 +582,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       invalidate();
     },
     view(v) { sweep = 0; turnTo = VIEWS[v]; invalidate(); },
-    air(kmh) { speed = kmh; invalidate(); },
+    air(kmh, thickness = 1) { speed = kmh; density = thickness; invalidate(); },
     follow(what, gap) {
       following = what;
       Object.assign(followTo, { there: what ? 1 : 0, gap, down: what === 'tow' ? 0 : 1, drag: what === 'corner' ? 0 : 1 });

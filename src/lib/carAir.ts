@@ -1,5 +1,6 @@
 /**
  * The air around the 3D car, drawn by hand to show the idea: it is not calculated, and it is the same for every team.
+ * Only the change in force with speed and with the thickness of the air (averageAir in sessionExtras.ts) is real physics.
  * The lines were laid around the model's own measurements, so moving a part in build_car.py means moving its lines too.
  */
 import { BufferAttribute, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, ShaderMaterial, TubeGeometry, Vector3 } from 'three';
