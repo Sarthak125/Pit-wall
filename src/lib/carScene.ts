@@ -4,13 +4,14 @@
  */
 import {
   Box3, CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
-  PMREMGenerator, Quaternion, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
+  PMREMGenerator, Quaternion, Raycaster, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
+import shadowUrl from '../assets/car-shadow.jpg?url';
 import { createAir, createArrows } from './carAir';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
@@ -91,8 +92,9 @@ function paintFor(object: CarPart, material: string): Shade | undefined {
 }
 
 export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void): Promise<CarScene> {
-  const [gltf] = await Promise.all([
+  const [gltf, contact] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(carUrl),
+    new TextureLoader().loadAsync(shadowUrl),
     document.fonts.load('800 100px "Barlow Condensed"', '0123456789').catch(() => []),
   ]);
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
@@ -117,6 +119,21 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const edge = new DirectionalLight('#ffffff', 2);
   scene.add(key, rim, edge, gltf.scene);
 
+  // The soft shading stored in the model: how much light reaches each point, with the car in one piece (red) and with each part on its own (green).
+  const uAlone = { value: 0 };
+  const shade = (material: Material) => {
+    const before = material.onBeforeCompile;
+    // three.js tells shaders apart by this text, and the step below reads the same for painted and plain parts.
+    const key = before.toString();
+    material.customProgramCacheKey = () => key;
+    material.onBeforeCompile = (shader, r) => {
+      before.call(material, shader, r);
+      shader.uniforms.uAlone = uAlone;
+      shader.fragmentShader = `uniform float uAlone;\n${shader.fragmentShader
+        .replace('#include <color_fragment>', '')
+        .replace('#include <opaque_fragment>', 'outgoingLight *= 0.3 + 0.7 * mix(vColor.r, vColor.g, uAlone);\n#include <opaque_fragment>')}`;
+    };
+  };
   // The car: each named object with where it starts, how far it moves when pulled apart, and its own materials.
   const painted: { material: MeshStandardMaterial; as: Shade }[] = [];
   const look = { uMain: { value: new Color() }, uBody: { value: new Color() }, uStripe: { value: new Color() }, uAccent: { value: new Color() }, uExtra: { value: new Color() }, uLift: { value: false } };
@@ -134,6 +151,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const materials = new Set<Material>([ghost]);
   // Black parts would vanish against the dark page when shown on their own, so they turn grey then.
   const lit = new Map<Material, Material>();
+  const shaded = new Set<Material>();
   const parts = gltf.scene.children.map((object) => {
     const name = partOf(object.name);
     const [x, y, z] = object.userData.explode as [number, number, number];
@@ -170,6 +188,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
         Object.assign(material, { roughness: 0.7, metalness: 0, clearcoat: 0, specularIntensity: 0.4 });
         materials.add(material);
       }
+      // The suit is cloth, not paint.
+      if (name === 'driver' && as) Object.assign(material, { roughness: 0.9, clearcoat: 0, specularIntensity: 0.3 });
       if (material.name === 'light') Object.assign(material, { emissive: material.color, emissiveIntensity: 0.8 });
       if (numbers[material.name]) Object.assign(material, { map: numbers[material.name], transparent: true, depthWrite: false });
       if (!lit.has(material) && !as && Math.max(material.color.r, material.color.g, material.color.b) < 0.05) {
@@ -179,6 +199,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
         materials.add(m);
       }
       meshes.push({ mesh: o, material });
+      if (o.geometry.hasAttribute('color')) for (const m of [material, lit.get(material)]) if (m && !shaded.has(m)) { shaded.add(m); shade(m); }
     });
     // Blender's axes (Z up) to three's (Y up).
     const { min, max } = new Box3().setFromObject(object);
@@ -226,6 +247,12 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   light.renderOrder = -1;
   shadow.add(light);
   shadow.rotation.x = -Math.PI / 2;
+  // Right under the car, the shadow it really casts, tyres and all (made with the model). It goes when the car comes apart.
+  const contactMaterial = new MeshBasicMaterial({ color: '#000000', alphaMap: contact, transparent: true, depthWrite: false });
+  materials.add(contactMaterial);
+  const under = new Mesh(new PlaneGeometry(7.2, 3.6), contactMaterial);
+  under.position.z = 0.002;
+  shadow.add(under);
   scene.add(new Group().add(shadow));
   const air = createAir();
   const arrows = createArrows();
@@ -570,6 +597,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       object.position.addScaledVector(away, apart);
     }
     shadow.position.y = 0.005 - 0.6 * apart;
+    uAlone.value = picked ? 1 : apart;
+    contactMaterial.opacity = 0.9 * (1 - apart);
     parts.forEach(({ object }, i) => { twin.children[i].position.copy(object.position); twin.children[i].quaternion.copy(object.quaternion); });
   }
 
@@ -660,6 +689,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       if (part) sweep = 0;
       picked = part;
       look.uLift.value = !!part;
+      uAlone.value = part ? 1 : apart; // the rest turns to glass, so it no longer keeps the light off this part
       for (const p of parts) for (const m of p.meshes) m.mesh.material = !part ? m.material : p.name === part ? lit.get(m.material) ?? m.material : ghost;
       invalidate();
     },
@@ -696,6 +726,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       for (const m of materials) m.dispose();
       for (const texture of Object.values(numbers)) texture.dispose();
       shadowTexture.dispose();
+      contact.dispose();
+      under.geometry.dispose();
       poolTexture.dispose();
       env.dispose();
       renderer.dispose();

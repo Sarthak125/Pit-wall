@@ -1541,6 +1541,7 @@ test('the 3D car can drive in the real air of a race', async ({ page }) => {
 });
 
 test('when the air of a race cannot load, the 3D car says so and keeps standard air', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
@@ -1555,14 +1556,16 @@ test('when the air of a race cannot load, the 3D car says so and keeps standard 
 });
 
 test('a car behind the 3D car shows slipstream and dirty air', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
   await page.getByRole('button', { name: 'Air flow' }).click({ timeout: 80_000 });
   const [tow, dirty] = ['Slipstream', 'Dirty air'].map((name) => page.getByRole('button', { name }));
   const text = page.locator('.car3d-text');
   const race = page.getByRole('combobox', { name: 'Race air' });
-  await expect(race).toBeVisible({ timeout: 40_000 }); // it comes with the calendar
+  await expect(race).toBeVisible(); // it comes with the results, like the number
   await tow.click();
   await expect(tow).toHaveAttribute('aria-pressed', 'true');
   await expect(race).toHaveCount(0); // two cars share the same air, so there the choice is gone
