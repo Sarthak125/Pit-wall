@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CarData, Lap, Stint } from '../../src/api/openf1';
 import { commonsPage, wikiTitle } from '../../src/api/wikipedia';
 import { racePace } from '../../src/lib/racePace';
-import { gapAlong, lapTrace, readingAt, scaleTo, segmentWinners } from '../../src/lib/telemetry';
+import { align, at, fillHoles, gapAlong, lapTrace, readingAt, segmentWinners } from '../../src/lib/telemetry';
 
 const T0 = Date.parse('2026-01-01T12:00:00Z');
 /** Readings every 0.25 s at a speed given by `v(t)`, starting `offset` seconds after the line. */
@@ -23,13 +23,41 @@ describe('lap telemetry', () => {
   it('gives a gap of zero at the start and the lap time difference at the line', () => {
     const a = lapTrace(readings(60, () => 180), T0, 60);
     const b = lapTrace(readings(61, (t) => (t < 30 ? 180 : 170)), T0, 61);
-    const length = (a.length + b.length) / 2;
-    const gap = gapAlong(scaleTo(a.points, a.length, length), scaleTo(b.points, b.length, length), length);
+    const [pa, pb] = align(a.points, b.points, [0, 60], [0, 61]);
+    const length = pa[pa.length - 1].d;
+    expect(length).toBeCloseTo((a.length + b.length) / 2, 5);
+    const gap = gapAlong(pa, pb, length);
     expect(gap[0].gap).toBeCloseTo(0, 5);
     expect(gap[gap.length - 1].gap).toBeCloseTo(1, 5);
-    const parts = segmentWinners(scaleTo(a.points, a.length, length), scaleTo(b.points, b.length, length), length, 10);
+    const parts = segmentWinners(pa, pb, length, 10);
     // B is slower in the second half of the lap, so A is quicker through the last parts.
     expect(parts.slice(-3).every((p) => p.faster === 'a')).toBe(true);
+  });
+
+  it('lines two laps up at the official sector times', () => {
+    const [a, b] = [lapTrace(readings(60, () => 180), T0, 60), lapTrace(readings(61, () => 180), T0, 61)];
+    const [pa, pb] = align(a.points, b.points, [0, 20, 40, 60], [0, 20.5, 40.3, 61]);
+    const gapAt = (t: number) => at(pb, at(pa, t, 'd', 't'), 't') - t;
+    for (const [t, gap] of [[20, 0.5], [40, 0.3], [60, 1]]) expect(gapAt(t)).toBeCloseTo(gap, 2);
+    // Without the sector times of one of them, only at the line.
+    const [qa, qb] = align(a.points, b.points, [0, 60], [0, 20.5, 40.3, 61]);
+    expect(at(qb, at(qa, 60, 'd', 't'), 't') - 60).toBeCloseTo(1, 5);
+  });
+
+  it('keeps the gap right around a long hole in the readings', () => {
+    // Slow in the middle of the lap, where all of one car's readings are missing for 24 seconds.
+    const v = (t: number) => 200 - 120 * Math.sin((Math.PI * t) / 60);
+    const full = lapTrace(readings(60, v), T0, 60);
+    const holed = lapTrace(readings(60, v).filter((r) => Math.abs((Date.parse(r.date) - T0) / 1000 - 30) > 12), T0, 60);
+    const widest = (points: typeof full.points) => {
+      const [pa, pb] = align(points, full.points, [0, 60], [0, 60]);
+      return Math.max(...gapAlong(pa, pb, pa[pa.length - 1].d).map((g) => Math.abs(g.gap)));
+    };
+    expect(widest(holed.points)).toBeGreaterThan(1);
+    const filled = fillHoles(holed.points, (t) => at(full.points, t, 'd', 't'));
+    expect(widest(filled)).toBeLessThan(0.02);
+    expect(at(filled, 30, 'speed', 't')).toBeNaN();
+    expect(at(filled, 10, 'speed', 't')).toBeCloseTo(v(10), 0);
   });
 
   it('leaves out missing readings (104%) and says so in the hole they leave', () => {

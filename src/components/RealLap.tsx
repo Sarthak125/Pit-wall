@@ -6,10 +6,10 @@ import type { CarScene } from '../lib/carScene';
 import { fmtLap } from '../lib/format';
 import { lapHands } from '../lib/lapHands';
 import { lapRival } from '../lib/lapRival';
-import { lapRoad } from '../lib/lapRoad';
+import { lapPlaces, lapRoad } from '../lib/lapRoad';
 import { lapsThatCount } from '../lib/raceControl';
 import { getLayout } from '../lib/sectorLines';
-import { fastestLap, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
+import { fastestLap, lapMarks, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
 import { teamColour } from '../lib/teams';
 import { geometry } from '../lib/trackGeometry';
 import { ErrorBox } from './States';
@@ -36,11 +36,8 @@ async function loadLap(race: Race, driver: number, signal: AbortSignal, client: 
   ]);
   const { points } = lapTrace(rows, start, lap.lap_duration!);
   if (points.length < 20) return null;
-  const where = places.filter((p) => p.x || p.y).map((p) => ({ t: (Date.parse(p.date) - start) / 1000, x: p.x, y: p.y, z: p.z })).sort((a, b) => a.t - b.t);
-  // When it passed the start, the sector lines and the finish.
-  const [one, two] = [lap.duration_sector_1, lap.duration_sector_2];
-  const marks = [0, ...(one && two ? [one, one + two] : []), lap.lap_duration!];
-  return { points, where, layout, marks, road: lapRoad(points, where), hands: lapHands(points), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
+  const where = lapPlaces(places, start);
+  return { points, where, layout, marks: lapMarks(lap), road: lapRoad(points, where), hands: lapHands(points), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
 }
 
 type LoadedLap = NonNullable<Awaited<ReturnType<typeof loadLap>>>;

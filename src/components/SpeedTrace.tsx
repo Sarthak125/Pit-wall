@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { openf1, type CarData, type CarLocation, type Lap, type OF1Driver, type Session } from '../api/openf1';
 import { fmtLap } from '../lib/format';
 import { getLayout } from '../lib/sectorLines';
-import { at, fastestLap, gapAlong, lapTrace, lapWindow, scaleTo, segmentWinners, type TracePoint } from '../lib/telemetry';
+import { lapPlaces, lapRoad } from '../lib/lapRoad';
+import { align, at, fastestLap, fillHoles, gapAlong, holes, lapMarks, lapTrace, lapWindow, segmentWinners, type TracePoint } from '../lib/telemetry';
 import { geometry } from '../lib/trackGeometry';
 
 const L = 52, R = 14;
@@ -15,6 +16,17 @@ const PANELS = [
   { key: 'brake', label: 'Brake', h: 44 },
 ] as const;
 const GAP_Y = 22, AXIS = 26;
+/** A dash where a reading is missing. */
+const figure = (v: number) => (Number.isNaN(v) ? '-' : Math.round(v));
+
+const traceOf = (rows: CarData[], lap: Lap) => lapTrace(rows, Date.parse(lap.date_start!), lap.lap_duration!).points;
+
+/** The trace with its holes filled from the positions, or null when there are none to fill them with. */
+function whole(points: TracePoint[], loc: CarLocation[], lap: Lap) {
+  if (!holes(points).length) return points;
+  const road = lapRoad(points, lapPlaces(loc, Date.parse(lap.date_start!)));
+  return road && fillHoles(points, road.along);
+}
 
 /**
  * Two drivers' fastest laps in one session, point by point (OpenF1 car data, 2023 onward): speed, the gap between
@@ -33,7 +45,9 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
         openf1<CarData>('car_data', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal),
         openf1<CarLocation>('location', { session_key: session.session_key, driver_number: a.driver_number, ...lapWindow(la!) }, signal),
       ]);
-      return { ca, cb, loc };
+      // The other car's positions are only needed where its readings have a hole.
+      const locB = holes(traceOf(cb, lb!)).length ? await openf1<CarLocation>('location', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal).catch(() => []) : [];
+      return { ca, cb, loc, locB };
     },
   });
   const layout = useQuery({
@@ -44,12 +58,13 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
 
   const model = useMemo(() => {
     if (!data.data || !la || !lb || data.data.ca.length < 20 || data.data.cb.length < 20) return null;
-    const ta = lapTrace(data.data.ca, Date.parse(la.date_start!), la.lap_duration!);
-    const tb = lapTrace(data.data.cb, Date.parse(lb.date_start!), lb.lap_duration!);
-    const length = (ta.length + tb.length) / 2;
-    const pa = scaleTo(ta.points, ta.length, length);
-    const pb = scaleTo(tb.points, tb.length, length);
-    return { pa, pb, length, gap: gapAlong(pa, pb, length), segments: segmentWinners(pa, pb, length) };
+    const [ta, tb] = [traceOf(data.data.ca, la), traceOf(data.data.cb, lb)];
+    const [wa, wb] = [whole(ta, data.data.loc, la), whole(tb, data.data.locB, lb)];
+    if (!wa || !wb) return null;
+    const [pa, pb] = align(wa, wb, lapMarks(la), lapMarks(lb));
+    const length = pa[pa.length - 1].d;
+    const missing = [ta, tb].map((points) => Math.round(holes(points).reduce((sum, s) => sum + s, 0)));
+    return { pa, pb, length, missing, gap: gapAlong(pa, pb, length), segments: segmentWinners(pa, pb, length) };
   }, [data.data, la, lb]);
 
   if (!la || !lb) return <div className="empty">Both drivers need a timed lap in this session.</div>;
@@ -71,7 +86,8 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
         <TraceCharts model={model} colours={colours} names={[a.name_acronym, b.name_acronym]} />
       </div>
       <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        Car data from OpenF1, about 4 readings a second, so short braking points and gear changes can fall between readings. Distance is worked out from speed and both laps are scaled to the same length. The gap matches the official lap times at the line; in between it is an estimate and can be off by about a tenth of a second. {b.name_acronym}'s lines are dashed. Gap above zero: {a.name_acronym} ahead at that point.
+        Car data from OpenF1, about 4 readings a second, so short braking points and gear changes can fall between readings. Distance is worked out from speed. The gap matches the official times at the sector lines and the finish; in between it is an estimate, usually to about a tenth of a second, but it can be a few tenths off in the slowest corners, or where OpenF1's readings froze. {b.name_acronym}'s lines are dashed. Gap above zero: {a.name_acronym} ahead at that point.
+        {[a, b].map((d, i) => model.missing[i] > 0 && ` OpenF1 has no speeds for ${d.name_acronym} for ${model.missing[i]} s of this lap: the lines stop there, and the gap follows the car's measured positions.`)}
       </p>
     </div>
   );
@@ -150,10 +166,11 @@ function TraceCharts({ model, colours, names }: { model: { pa: TracePoint[]; pb:
   const panels = PANELS.map((p, i) => ({ ...p, y0: 20 + PANELS.slice(0, i).reduce((s, q) => s + q.h + GAP_Y, 0) }));
   const last = panels[panels.length - 1];
   const H = last.y0 + last.h + AXIS;
-  const maxSpeed = Math.ceil(Math.max(...pa.map((p) => p.speed), ...pb.map((p) => p.speed)) / 50) * 50;
-  const minSpeed = Math.max(0, Math.floor(Math.min(...pa.map((p) => p.speed), ...pb.map((p) => p.speed)) / 50) * 50);
+  const speeds = [...pa, ...pb].map((p) => p.speed).filter((v) => !Number.isNaN(v));
+  const maxSpeed = Math.ceil(Math.max(...speeds) / 50) * 50;
+  const minSpeed = Math.max(0, Math.floor(Math.min(...speeds) / 50) * 50);
   const gapMax = Math.max(0.1, ...gap.map((g) => Math.abs(g.gap)));
-  const line = (pts: { d: number; v: number }[], y: (v: number) => number) => pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
+  const line = (pts: { d: number; v: number }[], y: (v: number) => number) => pts.map((p, i) => (Number.isNaN(p.v) ? '' : `${i && !Number.isNaN(pts[i - 1].v) ? 'L' : 'M'}${x(p.d).toFixed(1)},${y(p.v).toFixed(1)}`)).join('');
   const panel = (k: (typeof PANELS)[number]['key']) => panels.find((p) => p.key === k)!;
   const sp = panel('speed'), gp = panel('gap'), th = panel('throttle'), br = panel('brake');
   const ySpeed = (v: number) => sp.y0 + sp.h - ((v - minSpeed) / (maxSpeed - minSpeed)) * sp.h;
@@ -223,8 +240,8 @@ function TraceCharts({ model, colours, names }: { model: { pa: TracePoint[]; pb:
             <div key={i} className="lapcmp-tip-row">
               <i className="sw" style={{ background: colours[i] }} />
               <b>{names[i]}</b>
-              <span className="mono">{Math.round(at(pts, hover, 'speed'))} km/h</span>
-              <span className="muted">gear {Math.round(at(pts, hover, 'gear'))}</span>
+              <span className="mono">{figure(at(pts, hover, 'speed'))} km/h</span>
+              <span className="muted">gear {figure(at(pts, hover, 'gear'))}</span>
             </div>
           ))}
           {(() => {

@@ -1,7 +1,12 @@
 /** The road of a real lap: the line the car drove, from OpenF1's positions (about four a second), and how far along it the car was. */
+import type { CarLocation } from '../api/openf1';
 import type { TracePoint } from './telemetry';
 
 export interface Place { t: number; x: number; y: number; z: number }
+/** A lap's positions, with the seconds since it started. (0, 0) means OpenF1 had none. */
+export const lapPlaces = (rows: CarLocation[], lapStart: number): Place[] =>
+  rows.filter((p) => p.x || p.y).map((p) => ({ t: (Date.parse(p.date) - lapStart) / 1000, x: p.x, y: p.y, z: p.z })).sort((a, b) => a.t - b.t);
+
 export interface Road {
   /** The line, a point every STEP metres, joined up at the ends: x and y as on the track map, z is the height. All in metres. */
   line: [number, number, number][];

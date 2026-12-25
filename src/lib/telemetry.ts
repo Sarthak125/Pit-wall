@@ -2,13 +2,13 @@
  * Comparing two laps from OpenF1 car data (about 3.7 readings a second): speed, throttle, brake and gear along the
  * lap, the time gap between the two cars at each point, and who was quicker in each part of the lap.
  *
- * OpenF1 gives no distance, so distance comes from integrating speed over time. Each lap is then scaled to the
- * same length, so the same point on track lines up for both cars (the integration is within about 1% of a lap).
+ * OpenF1 gives no distance, so distance comes from integrating speed over time. Each sector is then scaled to the
+ * same length for both laps, so the same point on track lines up for both cars, and exactly so at the sector lines.
  */
 import type { CarData, Lap } from '../api/openf1';
 
 export interface TracePoint {
-  /** Metres from the start of the lap (after scaling to the common lap length). */
+  /** Metres from the start of the lap (after `align`, the same for both laps). */
   d: number;
   /** Seconds from the start of the lap. */
   t: number;
@@ -55,20 +55,33 @@ export function lapTrace(rows: CarData[], lapStart: number, lapSeconds: number):
   return { points, length: d };
 }
 
-/** Scales a trace so its lap is `length` metres long. */
-export function scaleTo(points: TracePoint[], from: number, length: number): TracePoint[] {
-  const k = from > 0 ? length / from : 1;
-  return points.map((p) => ({ ...p, d: p.d * k }));
+/** When a lap passed the start, the two sector lines (if OpenF1 has them) and the finish, in seconds. */
+export function lapMarks(l: Lap): number[] {
+  const [one, two] = [l.duration_sector_1, l.duration_sector_2];
+  return [0, ...(one && two ? [one, one + two] : []), l.lap_duration!];
 }
 
-/** Linear interpolation of a trace field at distance d. */
-export function at(points: TracePoint[], d: number, key: keyof TracePoint): number {
+/** Lines two laps up: both cars were at the same place at each of their marks, so the metres between two marks are made the same. */
+export function align(a: TracePoint[], b: TracePoint[], marksA: number[], marksB: number[]): [TracePoint[], TracePoint[]] {
+  const ends = (m: number[]) => [m[0], m[m.length - 1]];
+  const marks = marksA.length === marksB.length ? [marksA, marksB] : [ends(marksA), ends(marksB)];
+  const from = [a, b].map((pts, i) => marks[i].map((t) => at(pts, t, 'd', 't')));
+  const to = from[0].map((d, k) => (d + from[1][k]) / 2);
+  return [a, b].map((pts, i) => pts.map((p) => {
+    const k = Math.max(1, marks[i].findIndex((t) => t >= p.t));
+    const [d0, d1] = [from[i][k - 1], from[i][k]];
+    return { ...p, d: to[k - 1] + (d1 > d0 ? (p.d - d0) / (d1 - d0) : 0) * (to[k] - to[k - 1]) };
+  })) as [TracePoint[], TracePoint[]];
+}
+
+/** Linear interpolation of a trace field at a distance, or at a time with `by` 't'. */
+export function at(points: TracePoint[], where: number, key: keyof TracePoint, by: 'd' | 't' = 'd'): number {
   if (!points.length) return NaN;
-  if (d <= points[0].d) return points[0][key];
+  if (where <= points[0][by]) return points[0][key];
   for (let i = 1; i < points.length; i++) {
-    if (points[i].d >= d) {
+    if (points[i][by] >= where) {
       const a = points[i - 1], b = points[i];
-      const f = b.d === a.d ? 0 : (d - a.d) / (b.d - a.d);
+      const f = b[by] === a[by] ? 0 : (where - a[by]) / (b[by] - a[by]);
       return a[key] + (b[key] - a[key]) * f;
     }
   }
@@ -77,6 +90,26 @@ export function at(points: TracePoint[], d: number, key: keyof TracePoint): numb
 
 /** Readings normally come less than two seconds apart. */
 const HOLE_S = 2;
+
+export const holes = (points: TracePoint[]) => points.slice(1).map((p, i) => p.t - points[i].t).filter((s) => s > HOLE_S);
+
+/**
+ * Fills the holes in a trace: how far the car went there comes from its measured positions (`along`, see lib/lapRoad), four
+ * times a second. What it did there stays unknown (NaN).
+ */
+export function fillHoles(points: TracePoint[], along: (t: number) => number): TracePoint[] {
+  const out: TracePoint[] = [];
+  points.forEach((p, i) => {
+    const a = points[i - 1];
+    const last = out[i ? out.length - 1 : 0];
+    if (a && p.t - a.t > HOLE_S) {
+      const from = last.d - along(a.t);
+      for (let t = a.t + 0.25; t < p.t; t += 0.25) out.push({ t, d: from + along(t), speed: NaN, throttle: NaN, brake: 0, gear: NaN, rpm: NaN });
+      out.push({ ...p, d: from + along(p.t) });
+    } else out.push({ ...p, d: a ? last.d + p.d - a.d : p.d });
+  });
+  return out;
+}
 
 /** What the car was doing `t` seconds into its lap, or null in a hole in the readings. */
 export function readingAt(points: TracePoint[], t: number): Omit<TracePoint, 'd'> | null {
