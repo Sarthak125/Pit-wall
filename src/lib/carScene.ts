@@ -774,7 +774,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       light.visible = !line;
       camera.far = line ? FAR_AWAY : NEAR_BY;
       camera.updateProjectionMatrix();
-      if (!line) { rolled = steered = 0; place(); }
+      if (!line) { rolled = steered = 0; seats.chase.from.set(-CHASE.back, CHASE.up, 0); place(); }
       invalidate();
     },
     hands(h) {

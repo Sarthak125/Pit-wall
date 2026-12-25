@@ -23,6 +23,14 @@ describe('the road of a real lap', () => {
     expect(Math.min(...gaps)).toBeGreaterThan(2.7);
   });
 
+  it('has no kink where positions are missing', () => {
+    // Exactly on the circle here, with one second missing.
+    const { line } = lapRoad(points, places.filter((p) => p.t < 18 || p.t > 19).map((p) => ({ ...p, x: 2000 * Math.cos((2 * Math.PI * p.t) / 40), y: 2000 * Math.sin((2 * Math.PI * p.t) / 40) })))!;
+    const way = line.map((p, i) => { const q = line[(i + 1) % line.length]; return Math.atan2(q[1] - p[1], q[0] - p[0]); });
+    const turns = way.map((w, i) => { const by = way[(i + 1) % way.length] - w; return Math.atan2(Math.sin(by), Math.cos(by)); });
+    for (const by of turns.slice(5, -5)) expect(Math.abs(by * 200 - 3)).toBeLessThan(0.6); // 3 m further round a circle of 200 m, each time
+  });
+
   it('leaves out one reading with the height of another road', () => {
     const { line } = lapRoad(points, places.map((p, i) => (i === 80 ? { ...p, z: 40 } : p)))!;
     for (const [, , z] of line) expect(z).toBeCloseTo(10, 5);

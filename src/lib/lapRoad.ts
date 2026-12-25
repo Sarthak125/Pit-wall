@@ -50,11 +50,19 @@ export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
   const curve: number[][] = [];
   const metres: number[] = [];
   const reached: number[] = [];
+  const apart = (i: number) => Math.max(1, Math.hypot(...at[(i + n) % n].p.map((v, j) => at[(i + 1 + n) % n].p[j] - v)));
+  /** Which way the curve goes through a position, per metre. The nearer neighbour counts for more, or a missing position next to it would make a kink. */
+  const through = (i: number) => {
+    const [before, after] = [apart(i - 1), apart(i)];
+    const [a, b, c] = [-1, 0, 1].map((k) => at[(i + k + n) % n].p);
+    return b.map((v, j) => (((v - a[j]) / before) * after + ((c[j] - v) / after) * before) / (before + after));
+  };
   for (let i = 0; i < n; i++) {
-    const [a, b, c, d] = [-1, 0, 1, 2].map((k) => at[(i + k + n) % n].p);
+    const [b, c] = [at[i].p, at[(i + 1) % n].p];
+    const [out, into] = [through(i), through((i + 1) % n)].map((way) => way.map((v) => v * apart(i)));
     for (let k = 0; k < 10; k++) {
       const u = k / 10;
-      const q = b.map((_, j) => b[j] + 0.5 * u * (c[j] - a[j] + u * (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j] + u * (3 * (b[j] - c[j]) + d[j] - a[j]))));
+      const q = b.map((v, j) => v + u * (out[j] + u * (3 * (c[j] - v) - 2 * out[j] - into[j] + u * (2 * (v - c[j]) + out[j] + into[j]))));
       const last = curve.at(-1);
       metres.push(last ? metres.at(-1)! + Math.hypot(...q.map((v, j) => v - last[j])) : 0);
       curve.push(q);
