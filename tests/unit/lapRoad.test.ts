@@ -56,7 +56,11 @@ describe('the road of a real lap', () => {
     };
     const hairpins = Array.from({ length: 159 }, (_, i) => { const t = i / 4 + 0.1, [x, y] = at((lap * t) / 40); return { t, x: x * 10, y: y * 10, z: 0 }; });
     const drive = points.map((p) => ({ ...p, d: (lap * p.t) / 40, speed: (lap / 40) * 3.6 }));
-    expect(lapRoad(drive, hairpins.filter((p) => p.t < 18.3 || p.t > 20.1))).not.toBeNull();
+    const { line } = lapRoad(drive, hairpins.filter((p) => p.t < 18.3 || p.t > 20.1))!;
+    // One way along y = 0 and back along y = 20, not cutting across to the start.
+    const straights = line.filter(([x]) => x > 100 && x < 400).map(([, y]) => y);
+    expect(Math.max(...straights.map((y) => Math.min(Math.abs(y), Math.abs(y - 20))))).toBeLessThan(1);
+    expect(straights.filter((y) => y > 10).length).toBeGreaterThan(90);
   });
 
   it('gives no road when positions are missing for a while', () => {
