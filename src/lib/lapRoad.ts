@@ -31,13 +31,13 @@ const bell = (x: number, wide: number) => Math.exp(-(x * x) / (2 * wide * wide))
 
 export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
   // OpenF1 counts in tenths of a metre.
-  let [kept, way] = [places.length ? [places[0].x / 10, places[0].y / 10] : [], [0, 0]];
+  let [kept, way, since] = [places.length ? [places[0].x / 10, places[0].y / 10] : [], [0, 0], 0];
   const at = places.map((p) => ({ t: p.t, p: [p.x / 10, p.y / 10, p.z / 10] })).filter((q, i, all) => {
     if (!i) return true;
     const [x, y] = [q.p[0] - kept[0], q.p[1] - kept[1]];
-    // Now and then an old position comes again: going backwards would fold the line.
-    if (Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) <= 1 || x * way[0] + y * way[1] < 0) return false;
-    [kept, way] = [q.p, [x, y]];
+    // Now and then an old position comes again: going backwards would fold the line. Given a second, though, a car can be round a hairpin.
+    if (Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) <= 1 || (q.t - since < 1 && x * way[0] + y * way[1] < 0)) return false;
+    [kept, way, since] = [q.p, [x, y], q.t];
     return true;
   });
   const n = at.length;

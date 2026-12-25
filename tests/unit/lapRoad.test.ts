@@ -44,6 +44,21 @@ describe('the road of a real lap', () => {
     expect(Math.abs(lapRoad(points, again)!.length - LAP)).toBeLessThan(3);
   });
 
+  it('keeps the road where positions are missing round a hairpin', () => {
+    // Two straights of 500 m joined by tight half circles, 20 m across, driven at a steady speed in 40 s.
+    const lap = 1000 + 2 * Math.PI * 10;
+    const at = (m: number) => {
+      const bend = Math.PI * 10;
+      if (m < 500) return [m, 0];
+      if (m < 500 + bend) return [500 + 10 * Math.sin((m - 500) / 10), 10 - 10 * Math.cos((m - 500) / 10)];
+      if (m < 1000 + bend) return [1000 + bend - m, 20];
+      return [-10 * Math.sin((m - 1000 - bend) / 10), 10 + 10 * Math.cos((m - 1000 - bend) / 10)];
+    };
+    const hairpins = Array.from({ length: 159 }, (_, i) => { const t = i / 4 + 0.1, [x, y] = at((lap * t) / 40); return { t, x: x * 10, y: y * 10, z: 0 }; });
+    const drive = points.map((p) => ({ ...p, d: (lap * p.t) / 40, speed: (lap / 40) * 3.6 }));
+    expect(lapRoad(drive, hairpins.filter((p) => p.t < 18.3 || p.t > 20.1))).not.toBeNull();
+  });
+
   it('gives no road when positions are missing for a while', () => {
     expect(lapRoad(points, places.filter((p) => p.t < 10 || p.t > 14))).toBeNull();
     expect(lapRoad(points, [])).toBeNull();

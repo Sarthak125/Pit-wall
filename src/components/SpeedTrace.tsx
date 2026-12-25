@@ -57,8 +57,9 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
   });
 
   const model = useMemo(() => {
-    if (!data.data || !la || !lb || data.data.ca.length < 20 || data.data.cb.length < 20) return null;
+    if (!data.data || !la || !lb) return null;
     const [ta, tb] = [traceOf(data.data.ca, la), traceOf(data.data.cb, lb)];
+    if (ta.length < 20 || tb.length < 20) return null;
     const [wa, wb] = [whole(ta, data.data.loc, la), whole(tb, data.data.locB, lb)];
     if (!wa || !wb) return null;
     const [pa, pb] = align(wa, wb, lapMarks(la), lapMarks(lb));
