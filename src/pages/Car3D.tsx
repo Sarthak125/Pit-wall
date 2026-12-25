@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { Race } from '../api/jolpica';
 import { findMeeting, meetingSessions, openf1, type Lap, type Weather } from '../api/openf1';
 import { Footer } from '../components/Shell';
+import { RealLap } from '../components/RealLap';
 import { ErrorBox } from '../components/States';
 import { useFavourite } from '../hooks/useFavourite';
 import { useDriverStandings, useResults } from '../hooks/useSeason';
@@ -20,7 +21,7 @@ const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
 const TYRE_WORDS = { SOFT: 'The most grip, but it wears out fastest.', MEDIUM: 'Between the other two: some grip, some life.', HARD: 'The least grip, but it lasts the longest.' };
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top'], ['cockpit', 'Cockpit']];
-type Mode = 'car' | 'parts' | 'air';
+type Mode = 'car' | 'parts' | 'air' | 'lap';
 
 /** A few choices side by side, one of them on. */
 function Choice<T extends string>({ label, options, value, onPick, disabled }: { label: string; options: [T, ReactNode][]; value: T; onPick: (v: T) => void; disabled?: boolean }) {
@@ -82,7 +83,8 @@ export function Car3D() {
   const standings = useDriverStandings(season);
   const table = standings.data;
   const list = [...(table?.standings ?? [])].sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName));
-  const results = useResults(season).data?.races;
+  const resultsQuery = useResults(season);
+  const results = resultsQuery.data?.races;
   const code = param || fav?.code || list[0]?.Driver.code || '';
   const me = list.find((d) => d.Driver.code === code);
   const team = me?.Constructors.at(-1);
@@ -108,8 +110,15 @@ export function Car3D() {
   const [open, setOpen] = useState(false);
   // Until 2025 the front wing did not move, and the rear flap had its own rules (DRS).
   const movable = Number(year) >= 2026;
-  const straight = open && movable;
   const air = mode === 'air';
+  const lap = mode === 'lap';
+  // Nothing says when the flaps were open during a real lap, so they stay closed in it.
+  const straight = open && movable && !lap;
+  /** During a real lap: in the driver's seat, or looking at the car from outside. */
+  const [inside, setInside] = useState(true);
+  /** For `pick`, which the car keeps from the first time this page was drawn. */
+  const inLap = useRef(false);
+  useEffect(() => { inLap.current = lap; }, [lap]);
   const [speed, setSpeed] = useState(200);
   // OpenF1's readings start in 2023. Only races with results are listed, so none that was cancelled or is still to come.
   const races = (results ?? []).filter((r) => r.Results?.length && Number(r.season) >= 2023);
@@ -122,17 +131,18 @@ export function Car3D() {
   const gapName = gap < 30 ? 'Close' : gap < 70 ? 'Middle' : 'Far';
   const [tyres, setTyres] = useState<keyof typeof TYRES>('SOFT');
   const [part, setPart] = useState<CarPart | null>(null);
-  /** From the side the arrows are easiest to compare. On a phone the car moves to the top, so the numbers fit below it. */
-  const showSide = () => { car?.view('side'); host.current!.scrollIntoView({ block: matchMedia('(max-width: 599px), (max-height: 500px)').matches ? 'start' : 'nearest', behavior: 'smooth' }); };
+  /** On a phone the car moves to the top, so the numbers fit below it. */
+  const show = (v: CarView) => { car?.view(v); host.current!.scrollIntoView({ block: matchMedia('(max-width: 599px), (max-height: 500px)').matches ? 'start' : 'nearest', behavior: 'smooth' }); };
   /** A tap on the car. With the air on, the part shows with its air; otherwise it belongs to the parts. */
-  const pick = (p: CarPart | null) => { setPart((was) => (was === p ? null : p)); if (p) setMode((m) => (m === 'air' ? m : 'parts')); };
+  const pick = (p: CarPart | null) => { if (inLap.current) return; setPart((was) => (was === p ? null : p)); if (p) setMode((m) => (m === 'air' ? m : 'parts')); };
   const go = (to: Mode) => {
     if (to === mode) return;
     setMode(to);
     setApart(to === 'parts');
     setPart(null);
     setBehind(null);
-    if (to === 'air') showSide();
+    if (to === 'air') show('side'); // the arrows are easiest to compare from there
+    if (to === 'lap') { show('cockpit'); setInside(true); }
   };
 
   useEffect(() => {
@@ -204,7 +214,7 @@ export function Car3D() {
       </div>
       {standings.error && <ErrorBox error={standings.error} what="the drivers" />}
       <section className="card car3d" aria-label="3D car">
-        <div className={air ? 'car3d-view windy' : 'car3d-view'}>
+        <div className={air || lap ? 'car3d-view windy' : 'car3d-view'}>
           <div className="car3d-stage" ref={host}>
             {!car && (
               <p role="status">
@@ -216,16 +226,16 @@ export function Car3D() {
             )}
           </div>
           <div className="car3d-angles seg" role="group" aria-label="View from">
-            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
+            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setInside(v === 'cockpit'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
           </div>
-          {air && (
+          {(air || (lap && !inside)) && (
             <div className="legend car3d-legend">
               <span><i className="down" />Downforce</span><span><i className="drag" />Drag</span><span><i className="smooth" />Smooth air</span><span><i className="messy" />Messy air</span>
             </div>
           )}
         </div>
         <div className="car3d-side">
-          <Choice label="What to look at" options={[['car', 'Overview'], ['parts', 'Parts'], ['air', 'Air flow']]} value={mode} disabled={!car} onPick={go} />
+          <Choice label="What to look at" options={[['car', 'Overview'], ['parts', 'Parts'], ['air', 'Air flow'], ['lap', 'Real lap']]} value={mode} disabled={!car} onPick={go} />
 
           {mode === 'car' && (
             <>
@@ -289,7 +299,7 @@ export function Car3D() {
                 <div className="car3d-row">
                   <span className="kicker">Cars</span>
                   {/* The flaps open only on straights. */}
-                  <Choice label="Cars" options={[['alone', 'Alone'], ['tow', CAR_BEHIND.tow[0]], ['corner', CAR_BEHIND.corner[0]]]} value={behind ?? 'alone'} onPick={(v) => { if (!behind !== (v === 'alone')) showSide(); setBehind(v === 'alone' ? null : v); if (v === 'corner') setOpen(false); }} />
+                  <Choice label="Cars" options={[['alone', 'Alone'], ['tow', CAR_BEHIND.tow[0]], ['corner', CAR_BEHIND.corner[0]]]} value={behind ?? 'alone'} onPick={(v) => { if (!behind !== (v === 'alone')) show('side'); setBehind(v === 'alone' ? null : v); if (v === 'corner') setOpen(false); }} />
                 </div>
               )}
               {wings}
@@ -300,9 +310,11 @@ export function Car3D() {
               </div>
             </>
           )}
+          {lap && !results && (resultsQuery.error ? <ErrorBox error={resultsQuery.error} what="the races" /> : <div className="car3d-text" role="status"><p>Loading the races…</p></div>)}
+          {lap && car && results && <RealLap key={code} car={car} races={races} number={number} name={me?.Driver.familyName ?? 'this driver'} colour={teamColour(team?.constructorId)} inside={inside} />}
         </div>
       </section>
-      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{air && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}</p>
+      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{(air || (lap && !inside)) && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}{lap && ' The speed, gear, revs, throttle and brake are real readings (OpenF1), about four a second, filled in between. A dash means a reading is missing. Which revs light which lamp is our own choice. The steering wheel, the wing flaps and the tyre colour do not follow the lap.'}</p>
       <Footer />
     </>
   );

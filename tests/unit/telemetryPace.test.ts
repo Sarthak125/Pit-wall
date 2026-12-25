@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CarData, Lap, Stint } from '../../src/api/openf1';
 import { commonsPage, wikiTitle } from '../../src/api/wikipedia';
 import { racePace } from '../../src/lib/racePace';
-import { gapAlong, lapTrace, scaleTo, segmentWinners } from '../../src/lib/telemetry';
+import { gapAlong, lapTrace, readingAt, scaleTo, segmentWinners } from '../../src/lib/telemetry';
 
 const T0 = Date.parse('2026-01-01T12:00:00Z');
 /** Readings every 0.25 s at a speed given by `v(t)`, starting `offset` seconds after the line. */
@@ -30,6 +30,21 @@ describe('lap telemetry', () => {
     const parts = segmentWinners(scaleTo(a.points, a.length, length), scaleTo(b.points, b.length, length), length, 10);
     // B is slower in the second half of the lap, so A is quicker through the last parts.
     expect(parts.slice(-3).every((p) => p.faster === 'a')).toBe(true);
+  });
+
+  it('leaves out missing readings (104%) and says so in the hole they leave', () => {
+    const rows = readings(60, (t) => 100 + t).map((r) => {
+      const t = (Date.parse(r.date) - T0) / 1000;
+      return t > 20 && t < 24 ? { ...r, speed: 308, throttle: 104, brake: 104 } : { ...r, n_gear: t < 40 ? 7 : 8 };
+    });
+    const { points } = lapTrace(rows, T0, 60);
+    expect(Math.max(...points.map((p) => p.speed))).toBeLessThan(160);
+    expect(points.some((p) => p.brake)).toBe(false);
+    expect(readingAt(points, 22)).toBeNull();
+    expect(readingAt(points, 10)!.speed).toBeCloseTo(110, 5);
+    expect([readingAt(points, 39.9)!.gear, readingAt(points, 41)!.gear]).toEqual([7, 8]);
+    expect(readingAt(points, 0)).toMatchObject({ gear: 7 });
+    expect(readingAt(points, 60)).toMatchObject({ gear: 8 });
   });
 });
 

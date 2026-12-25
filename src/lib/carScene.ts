@@ -13,6 +13,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import carUrl from '../assets/car.glb?url';
 import shadowUrl from '../assets/car-shadow.jpg?url';
 import { createAir, createArrows } from './carAir';
+import { createDash, type Dash } from './carDash';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
@@ -37,6 +38,8 @@ export interface CarScene {
   follow: (what: Follow | null, gap: number) => void;
   /** The colour of the band on the tyres. */
   tyres: (colour: string) => void;
+  /** Real readings on the steering wheel's display, or null for the drawn one. */
+  dash: (d: Dash | null) => void;
   dispose: () => void;
 }
 
@@ -259,7 +262,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const arrows2 = createArrows();
   const second = new Group().add(twin, new Group().add(shadow.clone()), air.second, arrows2.group);
   second.visible = false;
-  scene.add(air.mesh, arrows.group, air.wake, second);
+  const dash = createDash(WHEEL);
+  scene.add(air.mesh, arrows.group, air.wake, second, dash.mesh);
 
   // The names, drawn over the picture. The buttons under the car say the same, so screen readers skip these.
   const layer = Object.assign(document.createElement('div'), { className: 'car3d-names', hidden: true });
@@ -710,12 +714,14 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       for (const m of materials) if (m.name === 'band') (m as MeshStandardMaterial).color.set(colour);
       invalidate();
     },
+    dash(d) { if (dash.show(d)) invalidate(); },
     dispose() {
       cancelAnimationFrame(frame);
       frame = -1;
       observer.disconnect();
       watcher.disconnect();
       air.dispose();
+      dash.dispose();
       arrows.dispose();
       arrows2.dispose();
       controls.dispose();

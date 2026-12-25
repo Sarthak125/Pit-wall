@@ -5,7 +5,7 @@
  * OpenF1 gives no distance, so distance comes from integrating speed over time. Each lap is then scaled to the
  * same length, so the same point on track lines up for both cars (the integration is within about 1% of a lap).
  */
-import type { CarData } from '../api/openf1';
+import type { CarData, Lap } from '../api/openf1';
 
 export interface TracePoint {
   /** Metres from the start of the lap (after scaling to the common lap length). */
@@ -16,6 +16,16 @@ export interface TracePoint {
   throttle: number;
   brake: number;
   gear: number;
+  rpm: number;
+}
+
+export const fastestLap = (laps: Lap[], driver: number) =>
+  laps.filter((l) => l.driver_number === driver && l.date_start && l.lap_duration && !l.is_pit_out_lap).sort((x, y) => x.lap_duration! - y.lap_duration!)[0];
+
+/** OpenF1's date filters for the readings taken during a lap. */
+export function lapWindow(l: Lap) {
+  const s = Date.parse(l.date_start!);
+  return { 'date>': new Date(s).toISOString(), 'date<': new Date(s + l.lap_duration! * 1000).toISOString() };
 }
 
 /**
@@ -26,10 +36,11 @@ export interface TracePoint {
 export function lapTrace(rows: CarData[], lapStart: number, lapSeconds: number): { points: TracePoint[]; length: number } {
   const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date)).filter((r) => {
     const t = (Date.parse(r.date) - lapStart) / 1000;
-    return t > 0 && t < lapSeconds;
+    // A pedal cannot be above 100%. Where OpenF1 says 104, the speed and gear seen next to it were the last ones repeated, so it looks like a missing reading.
+    return t > 0 && t < lapSeconds && r.throttle <= 100 && r.brake <= 100;
   });
   if (!sorted.length) return { points: [], length: 0 };
-  const reading = (r: CarData, t: number) => ({ t, speed: r.speed, throttle: r.throttle, brake: r.brake > 0 ? 100 : 0, gear: r.n_gear });
+  const reading = (r: CarData, t: number) => ({ t, speed: r.speed, throttle: r.throttle, brake: r.brake > 0 ? 100 : 0, gear: r.n_gear, rpm: r.rpm });
   const timed = [
     reading(sorted[0], 0),
     ...sorted.map((r) => reading(r, (Date.parse(r.date) - lapStart) / 1000)),
@@ -62,6 +73,21 @@ export function at(points: TracePoint[], d: number, key: keyof TracePoint): numb
     }
   }
   return points[points.length - 1][key];
+}
+
+/** Readings normally come less than two seconds apart. */
+const HOLE_S = 2;
+
+/** What the car was doing `t` seconds into its lap, or null in a hole in the readings. */
+export function readingAt(points: TracePoint[], t: number): Omit<TracePoint, 'd'> | null {
+  const i = points.findIndex((p) => p.t >= t);
+  const b = points[i];
+  const a = points[i - 1] ?? b;
+  if (!b || b.t - a.t > HOLE_S) return null;
+  const f = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
+  const mix = (k: 'speed' | 'throttle' | 'rpm') => a[k] + (b[k] - a[k]) * f;
+  // The gear, the brake (only on or off) and the revs of a gear change in one go, so those stay as last read.
+  return { t, speed: mix('speed'), throttle: mix('throttle'), brake: a.brake, gear: a.gear, rpm: a.gear === b.gear ? mix('rpm') : a.rpm };
 }
 
 /** Gap at `n` points along the lap: positive means car B is behind (took longer to get there). */

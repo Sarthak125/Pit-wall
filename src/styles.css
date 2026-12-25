@@ -1560,6 +1560,10 @@ html { zoom: 1.1; }
 .car3d-data b { font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .car3d-data small { color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: -0.3px; }
 /* The air and the arrows are light, so their picture stays dark in the light theme too. */
+.car3d-play { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; }
+.car3d-play .btn { padding: 0; }
+.car3d-pedals { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 8px 10px; color: var(--muted); font-size: 12px; }
+.car3d-map { max-height: 210px; }
 .windy .car3d-stage { background: radial-gradient(ellipse at 50% 60%, #262a33, #0f1215 75%); }
 .windy .car3d-angles { background: var(--inset); }
 .car3d-legend { position: absolute; right: 12px; bottom: 12px; left: 12px; justify-content: center; gap: 4px 14px; margin: 0; color: #c9ced6; pointer-events: none; }
@@ -1596,6 +1600,7 @@ html { zoom: 1.1; }
 @media (max-width: 359px) {
   .car3d-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .car3d-angles button { padding: 0 5px; font-size: 11px; }
+  .car3d-side > .seg button { padding: 0 4px; font-size: 12px; }
 }
 /* On phones the car, the parts and their text fit on one screen: the parts are one row to swipe. */
 @media (max-width: 599px), (max-height: 500px) {
@@ -1608,6 +1613,7 @@ html { zoom: 1.1; }
   .car3d-view { position: sticky; top: calc(72px + env(safe-area-inset-top)); align-self: start; }
   .car3d-stage { height: calc(100svh - 168px); min-height: 0; max-height: none; }
   .car3d-side { border-top: 0; border-left: 1px solid var(--line); min-height: 0; }
+  .car3d-side > .seg button { padding: 0 4px; font-size: 12px; }
 }
 
 /* Safari ignores the height of a dropdown with the browser's own look, so all of them get ours, with a drawn arrow. */

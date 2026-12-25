@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { openf1, type CarData, type CarLocation, type Lap, type OF1Driver, type Session } from '../api/openf1';
 import { fmtLap } from '../lib/format';
 import { getLayout } from '../lib/sectorLines';
-import { at, gapAlong, lapTrace, scaleTo, segmentWinners, type TracePoint } from '../lib/telemetry';
+import { at, fastestLap, gapAlong, lapTrace, lapWindow, scaleTo, segmentWinners, type TracePoint } from '../lib/telemetry';
 import { geometry } from '../lib/trackGeometry';
 
 const L = 52, R = 14;
@@ -15,9 +15,6 @@ const PANELS = [
   { key: 'brake', label: 'Brake', h: 44 },
 ] as const;
 const GAP_Y = 22, AXIS = 26;
-
-const fastestLap = (laps: Lap[], driver: number) =>
-  laps.filter((l) => l.driver_number === driver && l.date_start && l.lap_duration && !l.is_pit_out_lap).sort((x, y) => x.lap_duration! - y.lap_duration!)[0];
 
 /**
  * Two drivers' fastest laps in one session, point by point (OpenF1 car data, 2023 onward): speed, the gap between
@@ -31,14 +28,10 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
     enabled: !!la && !!lb,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
-      const window = (l: Lap) => {
-        const s = Date.parse(l.date_start!);
-        return { 'date>': new Date(s).toISOString(), 'date<': new Date(s + l.lap_duration! * 1000).toISOString() };
-      };
       const [ca, cb, loc] = await Promise.all([
-        openf1<CarData>('car_data', { session_key: session.session_key, driver_number: a.driver_number, ...window(la!) }, signal),
-        openf1<CarData>('car_data', { session_key: session.session_key, driver_number: b.driver_number, ...window(lb!) }, signal),
-        openf1<CarLocation>('location', { session_key: session.session_key, driver_number: a.driver_number, ...window(la!) }, signal),
+        openf1<CarData>('car_data', { session_key: session.session_key, driver_number: a.driver_number, ...lapWindow(la!) }, signal),
+        openf1<CarData>('car_data', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal),
+        openf1<CarLocation>('location', { session_key: session.session_key, driver_number: a.driver_number, ...lapWindow(la!) }, signal),
       ]);
       return { ca, cb, loc };
     },
