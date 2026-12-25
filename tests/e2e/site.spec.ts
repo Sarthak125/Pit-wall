@@ -1487,6 +1487,7 @@ test('the 3D car comes out of the cockpit the way it went in', async ({ page }) 
 });
 
 test('the air flow on the 3D car follows the speed, and says what it does at each part', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the car and the air stand still
   await page.goto('#/car/HAM');
