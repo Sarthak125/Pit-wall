@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { openf1, type CarData, type CarLocation, type Lap, type OF1Driver, type Session } from '../api/openf1';
 import { fmtLap } from '../lib/format';
 import { getLayout } from '../lib/sectorLines';
+import { onOneRoad } from '../lib/lapRival';
 import { lapPlaces, lapRoad } from '../lib/lapRoad';
 import { align, at, fastestLap, fillHoles, gapAlong, holes, lapMarks, lapTrace, lapWindow, segmentWinners, type TracePoint } from '../lib/telemetry';
 import { geometry } from '../lib/trackGeometry';
@@ -21,11 +22,11 @@ const figure = (v: number) => (Number.isNaN(v) ? '-' : Math.round(v));
 
 const traceOf = (rows: CarData[], lap: Lap) => lapTrace(rows, Date.parse(lap.date_start!), lap.lap_duration!).points;
 
-/** The trace with its holes filled from the positions, or null when there are none to fill them with. */
-function whole(points: TracePoint[], loc: CarLocation[], lap: Lap) {
-  if (!holes(points).length) return points;
-  const road = lapRoad(points, lapPlaces(loc, Date.parse(lap.date_start!)));
-  return road && fillHoles(points, road.along);
+/** A lap with its road, if OpenF1 has its positions, and the holes in its readings filled from them; null when those can't be filled. */
+function whole(trace: TracePoint[], loc: CarLocation[], lap: Lap) {
+  const road = lapRoad(trace, lapPlaces(loc, Date.parse(lap.date_start!)));
+  if (!road && holes(trace).length) return null;
+  return { road, marks: lapMarks(lap), points: road ? fillHoles(trace, road.along) : trace };
 }
 
 /**
@@ -40,13 +41,12 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
     enabled: !!la && !!lb,
     staleTime: Infinity,
     queryFn: async ({ signal }) => {
-      const [ca, cb, loc] = await Promise.all([
+      const [ca, cb, loc, locB] = await Promise.all([
         openf1<CarData>('car_data', { session_key: session.session_key, driver_number: a.driver_number, ...lapWindow(la!) }, signal),
         openf1<CarData>('car_data', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal),
         openf1<CarLocation>('location', { session_key: session.session_key, driver_number: a.driver_number, ...lapWindow(la!) }, signal),
+        openf1<CarLocation>('location', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal).catch(() => []),
       ]);
-      // The other car's positions are only needed where its readings have a hole.
-      const locB = holes(traceOf(cb, lb!)).length ? await openf1<CarLocation>('location', { session_key: session.session_key, driver_number: b.driver_number, ...lapWindow(lb!) }, signal).catch(() => []) : [];
       return { ca, cb, loc, locB };
     },
   });
@@ -62,10 +62,11 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
     if (ta.length < 20 || tb.length < 20) return null;
     const [wa, wb] = [whole(ta, data.data.loc, la), whole(tb, data.data.locB, lb)];
     if (!wa || !wb) return null;
-    const [pa, pb] = align(wa, wb, lapMarks(la), lapMarks(lb));
+    const placed = !!wa.road && !!wb.road;
+    const [pa, pb] = wa.road && wb.road ? onOneRoad({ ...wa, road: wa.road }, { ...wb, road: wb.road }) : align(wa.points, wb.points, wa.marks, wb.marks);
     const length = pa[pa.length - 1].d;
     const missing = [ta, tb].map((points) => Math.round(holes(points).reduce((sum, s) => sum + s, 0)));
-    return { pa, pb, length, missing, gap: gapAlong(pa, pb, length), segments: segmentWinners(pa, pb, length) };
+    return { pa, pb, length, missing, placed, gap: gapAlong(pa, pb, length), segments: segmentWinners(pa, pb, length) };
   }, [data.data, la, lb]);
 
   if (!la || !lb) return <div className="empty">Both drivers need a timed lap in this session.</div>;
@@ -87,7 +88,7 @@ export function SpeedTrace({ session, laps, a, b, colours }: { session: Session;
         <TraceCharts model={model} colours={colours} names={[a.name_acronym, b.name_acronym]} />
       </div>
       <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        Car data from OpenF1, about 4 readings a second, so short braking points and gear changes can fall between readings. Distance is worked out from speed. The gap matches the official times at the sector lines and the finish; in between it is an estimate, usually to about a tenth of a second, but it can be a few tenths off in the slowest corners, or where OpenF1's readings froze. {b.name_acronym}'s lines are dashed. Gap above zero: {a.name_acronym} ahead at that point.
+        Car data from OpenF1, about 4 readings a second, so short braking points and gear changes can fall between readings. {model.placed ? "Distance comes from the cars' speeds and measured positions. " : ''}The gap matches the official times at the sector lines and the finish; in between it is an estimate, {model.placed ? "usually to about a tenth of a second, but it can be further off in slow corners or where OpenF1's readings froze" : 'and OpenF1 is missing positions for these laps, so in slow corners it can be seconds off'}. {b.name_acronym}'s lines are dashed. Gap above zero: {a.name_acronym} ahead at that point.
         {[a, b].map((d, i) => model.missing[i] > 0 && ` OpenF1 has no speeds for ${d.name_acronym} for ${model.missing[i]} s of this lap: the lines stop there, and the gap follows the car's measured positions.`)}
       </p>
     </div>

@@ -1,5 +1,6 @@
 /** Two real laps on one road: where the rival is while you are somewhere on your lap, and the gap between you. */
 import type { Road } from './lapRoad';
+import type { TracePoint } from './telemetry';
 
 export interface TimedRoad {
   road: Road;
@@ -13,6 +14,8 @@ export interface Rival {
   gap: (t: number) => number;
   /** The time in the rival's own readings, `t` seconds into its lap: OpenF1's lap starts can be a second off. */
   clock: (t: number) => number;
+  /** The other way round: seconds into its lap, from a time in its readings. */
+  official: (read: number) => number;
 }
 
 /** Seconds between two worked-out places. */
@@ -84,15 +87,29 @@ export function lapRival(mine: TimedRoad, theirs: TimedRoad): Rival {
     return to[m - 1] + (to[m] - to[m - 1]) * f;
   };
   const clock = (t: number) => (t > last ? shown.at(-1)! + t - last : between(marks, shown, t));
+  const official = (read: number) => (read > shown.at(-1)! ? last + read - shown.at(-1)! : between(shown, marks, read));
   const speed = place(last + 1) - place(last);
 
   return {
     // Past the finish it carries on at its last speed, for as long as your lap still takes.
     at: (t) => ({ along: read(along, clock(t)) + Math.max(0, clock(t) - last - SPARE) * speed, across: read(across, clock(t)) }),
-    gap: (t) => {
-      const here = reaches(mine.road.along(t));
-      return (here > shown.at(-1)! ? last + here - shown.at(-1)! : between(shown, marks, here)) - t;
-    },
+    gap: (t) => official(reaches(mine.road.along(t))) - t,
     clock,
+    official,
   };
+}
+
+/** Two laps' readings on one scale: metres along my road from where my lap starts, and seconds since each lap's official start. */
+export function onOneRoad(mine: TimedRoad & { points: TracePoint[] }, theirs: TimedRoad & { points: TracePoint[] }): [TracePoint[], TracePoint[]] {
+  const { at, clock, official } = lapRival(mine, theirs);
+  const start = mine.road.along(0);
+  const last = theirs.marks.at(-1)!;
+  const { points } = theirs;
+  // What the car did before its first reading and after its last is not known.
+  const end = (t: number): TracePoint => {
+    const near = points[t ? points.length - 1 : 0];
+    return Math.abs(clock(t) - near.t) > 0.5 ? { t, d: 0, speed: NaN, throttle: NaN, brake: 0, gear: NaN, rpm: NaN } : { ...near, t };
+  };
+  const timed = [end(0), ...points.map((p) => ({ ...p, t: official(p.t) })).filter((p) => p.t > 0 && p.t < last), end(last)];
+  return [mine.points.map((p) => ({ ...p, d: mine.road.along(p.t) - start })), timed.map((p) => ({ ...p, d: at(p.t).along - start }))];
 }

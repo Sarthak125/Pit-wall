@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { lapRival } from '../../src/lib/lapRival';
+import { lapRival, onOneRoad } from '../../src/lib/lapRival';
 import { lapRoad, type Place } from '../../src/lib/lapRoad';
-import type { TracePoint } from '../../src/lib/telemetry';
+import { at, type TracePoint } from '../../src/lib/telemetry';
 
 /** A lap of a round track, `radius` metres from the middle, clockwise, in `seconds`: the turn made after `t` seconds is `turn(t)`, 1 for a whole lap. */
 function lap(seconds: number, radius = 300, turn = (t: number) => t / seconds) {
@@ -56,5 +56,18 @@ describe('two real laps on one road', () => {
     const { gap, clock } = lapRival(lap(40, 300, turn), lap(40, 300, (t) => turn(t + 1)));
     for (let t = 1; t < 39; t += 0.5) expect(Math.abs(gap(t))).toBeLessThan(0.1);
     expect(clock(20)).toBeCloseTo(19, 1);
+  });
+
+  it('puts the readings of both laps on one scale, also when a lap start is a second off', () => {
+    const turn = (t: number) => t / 40 + (0.8 * Math.sin((2 * Math.PI * t) / 40)) / (2 * Math.PI);
+    const [a, b] = onOneRoad(lap(40, 300, turn), lap(40, 300, (t) => turn(t + 1)));
+    for (let t = 2; t < 38; t += 1) {
+      const d = at(a, t, 'd', 't');
+      expect(Math.abs(at(b, d, 't') - t)).toBeLessThan(0.1);
+      expect(Math.abs(at(b, d, 'speed') - at(a, d, 'speed'))).toBeLessThan(5);
+    }
+    // The second lap's readings began a second late: what it did in its first moments is not known.
+    expect(b[0]).toMatchObject({ t: 0, speed: NaN });
+    expect([a.at(-1)!.d, a.at(-1)!.t]).toEqual([expect.closeTo(b.at(-1)!.d, 0), b.at(-1)!.t]);
   });
 });
