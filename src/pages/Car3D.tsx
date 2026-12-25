@@ -21,8 +21,8 @@ const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
 const TYRE_WORDS = { SOFT: 'The most grip, but it wears out fastest.', MEDIUM: 'Between the other two: some grip, some life.', HARD: 'The least grip, but it lasts the longest.' };
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top'], ['cockpit', 'Cockpit']];
-/** During a real lap: from the driver's eyes, and closer to the steering wheel. */
-const LAP_VIEWS: typeof VIEWS = [['driver', 'Driver'], ['cockpit', 'Wheel'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
+/** During a real lap: from the driver's eyes, closer to the steering wheel, and from behind the car on the road. */
+const LAP_VIEWS: typeof VIEWS = [['driver', 'Driver'], ['cockpit', 'Wheel'], ['chase', 'Chase'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
 type Mode = 'car' | 'parts' | 'air' | 'lap';
 
 /** A few choices side by side, one of them on. */
@@ -116,8 +116,8 @@ export function Car3D() {
   const lap = mode === 'lap';
   // Nothing says when the flaps were open during a real lap, so they stay closed in it.
   const straight = open && movable && !lap;
-  /** During a real lap: in the driver's seat, or looking at the car from outside. */
-  const [inside, setInside] = useState(true);
+  /** During a real lap: riding along to watch the road, or turning around the car to see its air. */
+  const [riding, setRiding] = useState(true);
   /** For `pick`, which the car keeps from the first time this page was drawn. */
   const inLap = useRef(false);
   useEffect(() => { inLap.current = lap; }, [lap]);
@@ -144,8 +144,8 @@ export function Car3D() {
     setPart(null);
     setBehind(null);
     if (to === 'air') show('side'); // the arrows are easiest to compare from there
-    if (lap && inside && to === 'car') car?.view('front'); // the driver's view is only for the road
-    if (to === 'lap') { show('driver'); setInside(true); }
+    if (lap && riding && to === 'car') car?.view('front'); // these views are only for the road
+    if (to === 'lap') { show('driver'); setRiding(true); }
   };
 
   useEffect(() => {
@@ -229,9 +229,9 @@ export function Car3D() {
             )}
           </div>
           <div className="car3d-angles seg" role="group" aria-label="View from">
-            {(lap ? LAP_VIEWS : VIEWS).map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setInside(v === 'cockpit' || v === 'driver'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
+            {(lap ? LAP_VIEWS : VIEWS).map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setRiding(v === 'driver' || v === 'cockpit' || v === 'chase'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
           </div>
-          {(air || (lap && !inside)) && (
+          {(air || (lap && !riding)) && (
             <div className="legend car3d-legend">
               <span><i className="down" />Downforce</span><span><i className="drag" />Drag</span><span><i className="smooth" />Smooth air</span><span><i className="messy" />Messy air</span>
             </div>
@@ -314,10 +314,10 @@ export function Car3D() {
             </>
           )}
           {lap && !results && (resultsQuery.error ? <ErrorBox error={resultsQuery.error} what="the races" /> : <div className="car3d-text" role="status"><p>Loading the races…</p></div>)}
-          {lap && car && results && <RealLap key={code} car={car} races={races} number={number} name={me?.Driver.familyName ?? 'this driver'} colour={teamColour(team?.constructorId)} inside={inside} />}
+          {lap && car && results && <RealLap key={code} car={car} races={races} number={number} name={me?.Driver.familyName ?? 'this driver'} colour={teamColour(team?.constructorId)} riding={riding} />}
         </div>
       </section>
-      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{(air || (lap && !inside)) && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}{lap && ' The speed, gear, revs, throttle and brake are real readings (OpenF1), about four a second, filled in between. A dash means a reading is missing. Which revs light which lamp is our own choice. The road follows the line the car drove, up and down too, from its positions (OpenF1); its width, kerbs and surroundings are drawn. How far the steering wheel turns is worked out from the bends in that line, not measured. The hands pull the paddles at the real gear changes, but the button presses are drawn, because OpenF1 does not record those. The wing flaps and the tyre colour do not follow the lap. A rival drives as a see-through car, placed by its own readings; the two laps were not driven at the same time. The gap is official at the start, the sector lines and the finish; in between it is worked out, usually to about a tenth of a second, but small bumps in the gap line, up to about two tenths, can come from the readings, and it can be off by a second or more for a moment where they froze.'}</p>
+      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{(air || (lap && !riding)) && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}{lap && ' The speed, gear, revs, throttle and brake are real readings (OpenF1), about four a second, filled in between. A dash means a reading is missing. Which revs light which lamp is our own choice. The road follows the line the car drove, up and down too, from its positions (OpenF1); its width, kerbs and surroundings are drawn. How far the steering wheel turns is worked out from the bends in that line, not measured. The hands pull the paddles at the real gear changes, but the button presses are drawn, because OpenF1 does not record those. The wing flaps and the tyre colour do not follow the lap. A rival drives as a see-through car, placed by its own readings; the two laps were not driven at the same time. The gap is official at the start, the sector lines and the finish; in between it is worked out, usually to about a tenth of a second, but small bumps in the gap line, up to about two tenths, can come from the readings, and it can be off by a second or more for a moment where they froze.'}</p>
       <Footer />
     </>
   );

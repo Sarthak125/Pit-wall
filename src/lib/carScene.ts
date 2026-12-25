@@ -22,7 +22,7 @@ import { addSteer, steerShader, WHEEL } from './carSteer';
 import type { Hands } from './lapHands';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
-export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit' | 'driver';
+export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit' | 'driver' | 'chase';
 
 export type Follow = 'tow' | 'corner';
 
@@ -56,8 +56,11 @@ export interface CarScene {
 }
 
 type Inside = 'cockpit' | 'driver';
-type Outside = Exclude<CarView, Inside>;
-const isInside = (v: CarView): v is Inside => v === 'cockpit' || v === 'driver';
+/** The views with a place of their own. The others turn around the car. */
+type Fixed = Inside | 'chase';
+type Outside = Exclude<CarView, Fixed>;
+const isInside = (v: CarView | null): v is Inside => v === 'cockpit' || v === 'driver';
+const isFixed = (v: CarView): v is Fixed => isInside(v) || v === 'chase';
 const VIEWS: Record<Outside, Vector3> = {
   front: new Vector3(6.6, 2.4, -4.6).normalize(),
   side: new Vector3(0, 0.9, -8).normalize(),
@@ -73,6 +76,8 @@ const SEATS: Record<Inside, { from: Vector3; at: Vector3; lens: number }> = {
   cockpit: { from: new Vector3(0.46, 0.93, 0), at: WHEEL, lens: 50 },
   driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.52, 0), lens: 74 },
 };
+/** The chase camera drives on the road this far behind the middle of the car and this high above it, in metres. */
+const CHASE = { back: 6.8, up: 1.9 };
 /** How far the camera sees, in metres: in the studio, and on the road. */
 const NEAR_BY = 60;
 const FAR_AWAY = 900;
@@ -339,8 +344,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   /** Air that nobody can see is not worth the battery. */
   let onScreen = true;
   let turnTo: Vector3 | null = null;
-  /** The view from inside the camera is in, or on its way to. */
-  let seated: Inside | null = null;
+  /** The view with a place of its own that the camera is in, or on its way to. */
+  let seated: Fixed | null = null;
+  const seats = { ...SEATS, chase: { from: new Vector3(-CHASE.back, CHASE.up, 0), at: new Vector3(2, 0.7, 0), lens: 42 } };
   /** How far the wheels have rolled, in radians. */
   let rolled = 0;
   /** How far the front wheels point to the left, in radians. */
@@ -433,17 +439,17 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     controls.enableDamping = true;
   }
   function fly(to: CarView) {
-    flight = { from: shot(), via: seated && isInside(to) ? SEATS[to].from : OVER, to, t: 0 };
+    flight = { from: shot(), via: isInside(seated) && isInside(to) ? SEATS[to].from : OVER, to, t: 0 };
     settle();
-    seated = isInside(to) ? to : null;
+    seated = isFixed(to) ? to : null;
     controls.enabled = false;
   }
   /** One step of the flight. The end is worked out again each time, because the car can come apart on the way. */
   function flyOn({ from, via, to, t }: NonNullable<typeof flight>) {
-    if (isInside(to)) {
-      camera.position.copy(SEATS[to].from);
-      controls.target.copy(SEATS[to].at);
-      lens(SEATS[to].lens, 0, 0);
+    if (isFixed(to)) {
+      camera.position.copy(seats[to].from);
+      controls.target.copy(seats[to].at);
+      lens(seats[to].lens, 0, 0);
     } else {
       camera.position.copy(VIEWS[to]).multiplyScalar(fit).add(centre);
       controls.target.copy(centre);
@@ -459,7 +465,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       lens(mix(from.lens, end.lens), mix(from.x, end.x), mix(from.y, end.y));
     } else {
       flight = null;
-      controls.enabled = to !== 'driver';
+      controls.enabled = to !== 'driver' && to !== 'chase';
       limit();
     }
     camera.lookAt(controls.target);
@@ -595,6 +601,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       flight.t = calm.matches ? 1 : Math.min(1, flight.t + elapsed / FLIGHT_MS);
       flyOn(flight);
     } else if (seated === 'driver') camera.lookAt(controls.target);
+    else if (seated === 'chase') {
+      camera.position.copy(seats.chase.from);
+      camera.lookAt(controls.target);
+    }
     else if (seated) {
       moving = controls.update();
       if (!moving) settle();
@@ -604,9 +614,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
     if (rivalCar?.group.visible) {
-      // Side by side in the seat you would sit inside it, so it fades away there. The gap says where it is.
-      const metres = Math.hypot(rivalCar.group.matrix.elements[12], rivalCar.group.matrix.elements[14]);
-      rivalCar.uniforms.uShow.value = seated ? Math.min(1, Math.max(0, (metres - 4) / 4)) : 1;
+      // Side by side in the seat you would sit inside it, and behind the car it would hide yours from the chase camera, so it fades away there. The gap says where it is.
+      const [eye, gone, clear] = seated === 'chase' ? [camera.position, 5.2, 6.8] : [new Vector3(), 4, 8];
+      const metres = Math.hypot(rivalCar.group.matrix.elements[12] - eye.x, rivalCar.group.matrix.elements[14] - eye.z);
+      rivalCar.uniforms.uShow.value = seated ? Math.min(1, Math.max(0, (metres - gone) / (clear - gone))) : 1;
     }
     renderer.render(scene, camera);
     let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo || settling || uShow.value !== showTo || force !== forceTo || (!!speed && onScreen && !calm.matches);
@@ -654,7 +665,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     camera.aspect = w / h;
-    if (seated) lens(SEATS[seated].lens, 0, 0);
+    if (seated) lens(seats[seated].lens, 0, 0);
     else if (!flight) frameCar();
     renderer.setSize(w, h);
     invalidate();
@@ -744,7 +755,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     view(v) {
       sweep = 0;
       turnTo = null;
-      if (isInside(v) || seated || flight) fly(v);
+      if (isFixed(v) || seated || flight) fly(v);
       else turnTo = VIEWS[v];
       invalidate();
     },
@@ -790,6 +801,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     },
     drive(along, rival) {
       steered = -Math.atan(WHEELBASE * road.at(along));
+      seats.chase.from.copy(road.behind(along, CHASE.back)).y += CHASE.up;
       if (rival && rivalCar) {
         rivalCar.group.matrix.copy(road.pose(rival.along, rival.across)).premultiply(road.group.matrix);
         rivalCar.group.matrixWorldNeedsUpdate = true;

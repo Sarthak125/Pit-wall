@@ -50,7 +50,7 @@ const useLap = (race: Race | undefined, driver: string | undefined) => useQuery(
 });
 
 /** Pick a race, and the car follows this driver's fastest qualifying lap in it. */
-export function RealLap({ races, number, name, ...rest }: { car: CarScene; races: RaceWithResults[]; number: string; name: string; colour: string; inside: boolean }) {
+export function RealLap({ races, number, name, ...rest }: { car: CarScene; races: RaceWithResults[]; number: string; name: string; colour: string; riding: boolean }) {
   const [round, setRound] = useState('');
   const race = races.find((r) => r.round === round) ?? races.at(-1);
   const lap = useLap(race, number);
@@ -159,7 +159,7 @@ function Sectors({ names, marks }: { names: string[]; marks: number[][] }) {
 }
 
 /** Plays a lap at its real speed: its readings on the steering wheel and in numbers, and where the car is on the track. */
-function LapPlayer({ car, lap, name, track, colour, inside, rival }: { car: CarScene; lap: LoadedLap; name: string; track: string; colour: string; inside: boolean; rival: Against | null }) {
+function LapPlayer({ car, lap, name, track, colour, riding, rival }: { car: CarScene; lap: LoadedLap; name: string; track: string; colour: string; riding: boolean; rival: Against | null }) {
   const [t, setT] = useState(0);
   // It starts by itself, unless the visitor asked for less movement.
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -187,8 +187,8 @@ function LapPlayer({ car, lap, name, track, colour, inside, rival }: { car: CarS
       lights: now ? Math.round(15 * Math.max(0, (now.rpm / lap.topRevs - 0.75) * 4)) : 0,
     });
   }, [car, lap, now, speed, t]);
-  // Air can't be seen from the seat. The picture leaves room for the arrows up to 300 km/h.
-  useEffect(() => { if (inside) car.air(null); else if (speed != null) car.air(Math.min(300, speed)); }, [car, inside, speed]);
+  // No air while riding along: from the seat it can't be seen, and behind the car it would hide the road. The picture leaves room for the arrows up to 300 km/h.
+  useEffect(() => { if (riding) car.air(null); else if (speed != null) car.air(Math.min(300, speed)); }, [car, riding, speed]);
   useEffect(() => () => { car.dash(null); car.air(null); car.hands([0, 0, 0, 0]); }, [car]);
 
   useEffect(() => { car.road(lap.road?.line ?? null); return () => car.road(null); }, [car, lap]);

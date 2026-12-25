@@ -42,6 +42,9 @@ export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
   });
   const n = at.length;
   if (n < 50 || points.length < 2 || at.some((q, i) => i && q.t - at[i - 1].t > HOLE_S)) return null;
+  // Where Suzuka crosses itself, one reading can have the height of the other road, 6 metres off. The middle one of every three leaves it out.
+  const heights = at.map((_, i) => [-1, 0, 1].map((k) => at[(i + k + n) % n].p[2]).sort((a, b) => a - b)[1]);
+  at.forEach((q, i) => { q.p[2] = heights[i]; });
 
   // A curve through the positions (Catmull-Rom), and how far along it each of them is.
   const curve: number[][] = [];

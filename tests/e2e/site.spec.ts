@@ -1581,7 +1581,12 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await noSidewaysScroll(page);
-  // Out of the seat again, with the ordinary views back.
+  // Behind the car there is no air either, so the road stays clear.
+  await page.getByRole('button', { name: 'Chase', exact: true }).click();
+  await expect(page.getByText('Smooth air')).toHaveCount(0);
+  await place.fill('30.5');
+  await expect(numbers).toContainText('Gear4');
+  // Away from the road again, with the ordinary views back.
   await page.getByRole('button', { name: 'Overview' }).click();
   await expect(page.getByRole('button', { name: 'Cockpit' })).toBeVisible();
   await expect(place).toHaveCount(0);

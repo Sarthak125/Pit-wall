@@ -23,6 +23,11 @@ describe('the road of a real lap', () => {
     expect(Math.min(...gaps)).toBeGreaterThan(2.7);
   });
 
+  it('leaves out one reading with the height of another road', () => {
+    const { line } = lapRoad(points, places.map((p, i) => (i === 80 ? { ...p, z: 40 } : p)))!;
+    for (const [, , z] of line) expect(z).toBeCloseTo(10, 5);
+  });
+
   it('moves the car at its speed, without the jumps of the positions', () => {
     const { along } = lapRoad(points, places)!;
     for (let t = 2; t < 38; t += 0.1) expect((along(t + 0.1) - along(t)) / 0.1).toBeCloseTo(LAP / 40, 0);

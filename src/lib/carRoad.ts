@@ -13,7 +13,9 @@ const surface = new ShaderMaterial({
   vertexShader: `
     attribute vec3 road; // metres across, metres along, how much of a corner
     varying vec3 vRoad; varying float vFar;
-    void main() { vRoad = road; vec4 p = modelViewMatrix * vec4(position, 1.0); vFar = -p.z; gl_Position = projectionMatrix * p; }`,
+    void main() { vRoad = road; vec4 p = modelViewMatrix * vec4(position, 1.0); vFar = -p.z; gl_Position = projectionMatrix * p;
+      // Counted as a little further away than it is, or where it rises beside the car it would cut through the car's flat shadow.
+      vec4 q = projectionMatrix * vec4(p.xyz * 1.05, 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }`,
   fragmentShader: `
     varying vec3 vRoad; varying float vFar;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
@@ -69,12 +71,16 @@ export function createRoad() {
     const next = (i + 1) % places.length;
     const forward = ahead[i].clone().lerp(ahead[next], f).normalize();
     const right = forward.clone().cross(UP).normalize();
-    return new Matrix4().makeBasis(forward, right.clone().cross(forward), right).setPosition(places[i].clone().lerp(places[next], f).addScaledVector(right, across));
+    // Between two points the road curves. In a straight line from one to the next the car would shake.
+    const bow = ahead[i].clone().sub(ahead[next]);
+    return new Matrix4().makeBasis(forward, right.clone().cross(forward), right).setPosition(places[i].clone().lerp(places[next], f).addScaledVector(bow, (f * (1 - f) * metres) / 2).addScaledVector(right, across));
   };
 
   return {
     group,
     pose,
+    /** The point of the road this many metres behind the car, seen from the car as `at` last placed it. */
+    behind: (along: number, metres: number) => new Vector3().setFromMatrixPosition(pose(along - metres)).applyMatrix4(group.matrix),
     /** Builds the road along these points (x and y as on a map, z the height), or takes it away. */
     build(line: [number, number, number][] | null) {
       clear();
