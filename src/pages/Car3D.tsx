@@ -21,6 +21,8 @@ const PARTS = Object.keys(CAR_PARTS) as CarPart[];
 const TYRES = { SOFT: TYRE.SOFT.colour, MEDIUM: TYRE.MEDIUM.colour, HARD: '#F2F2F2' };
 const TYRE_WORDS = { SOFT: 'The most grip, but it wears out fastest.', MEDIUM: 'Between the other two: some grip, some life.', HARD: 'The least grip, but it lasts the longest.' };
 const VIEWS: [CarView, string][] = [['front', 'Front'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top'], ['cockpit', 'Cockpit']];
+/** During a real lap: from the driver's eyes, and closer to the steering wheel. */
+const LAP_VIEWS: typeof VIEWS = [['driver', 'Driver'], ['cockpit', 'Wheel'], ['side', 'Side'], ['rear', 'Rear'], ['top', 'Top']];
 type Mode = 'car' | 'parts' | 'air' | 'lap';
 
 /** A few choices side by side, one of them on. */
@@ -142,7 +144,8 @@ export function Car3D() {
     setPart(null);
     setBehind(null);
     if (to === 'air') show('side'); // the arrows are easiest to compare from there
-    if (to === 'lap') { show('cockpit'); setInside(true); }
+    if (lap && inside && to === 'car') car?.view('front'); // the driver's view is only for the road
+    if (to === 'lap') { show('driver'); setInside(true); }
   };
 
   useEffect(() => {
@@ -226,7 +229,7 @@ export function Car3D() {
             )}
           </div>
           <div className="car3d-angles seg" role="group" aria-label="View from">
-            {VIEWS.map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setInside(v === 'cockpit'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
+            {(lap ? LAP_VIEWS : VIEWS).map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setInside(v === 'cockpit' || v === 'driver'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
           </div>
           {(air || (lap && !inside)) && (
             <div className="legend car3d-legend">
@@ -314,7 +317,7 @@ export function Car3D() {
           {lap && car && results && <RealLap key={code} car={car} races={races} number={number} name={me?.Driver.familyName ?? 'this driver'} colour={teamColour(team?.constructorId)} inside={inside} />}
         </div>
       </section>
-      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{(air || (lap && !inside)) && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}{lap && ' The speed, gear, revs, throttle and brake are real readings (OpenF1), about four a second, filled in between. A dash means a reading is missing. Which revs light which lamp is our own choice. The steering wheel, the wing flaps and the tyre colour do not follow the lap.'}</p>
+      <p className="muted car3d-note">Drag to turn, pinch to zoom. Illustration only: Pit Wall's own car shape, with paint based on the team's colours. Not the team's real car.{(air || (lap && !inside)) && ' The air and the arrows are drawn to show the idea, not measured, and are the same for every team.'}{air && !behind && !part && race && raceAir.data && ` The race's numbers are real readings (OpenF1): its fastest top speed, and its average wind and temperature. The density is worked out from its averages, with ${Math.round(raceAir.data.pressure)} mbar and ${Math.round(raceAir.data.humidity)}% humidity.`}{behind && ' The gap is drawn shorter than in a race.'}{lap && ' The speed, gear, revs, throttle and brake are real readings (OpenF1), about four a second, filled in between. A dash means a reading is missing. Which revs light which lamp is our own choice. The road follows the line the car drove, up and down too, from its positions (OpenF1); its width, kerbs and surroundings are drawn. The steering wheel, the wing flaps and the tyre colour do not follow the lap.'}</p>
       <Footer />
     </>
   );

@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { lapRoad } from '../../src/lib/lapRoad';
+import type { TracePoint } from '../../src/lib/telemetry';
+
+// A round track, 200 m from the middle, driven at a steady speed in 40 s. Positions four times a second, read a little early or late.
+const LAP = 2 * Math.PI * 200;
+const kmh = (LAP / 40) * 3.6;
+const points: TracePoint[] = Array.from({ length: 161 }, (_, i) => ({ t: i / 4, d: (LAP * i) / 160, speed: kmh, throttle: 100, brake: 0, gear: 5, rpm: 10000 }));
+const places = Array.from({ length: 159 }, (_, i) => {
+  const t = i / 4 + 0.1, a = (2 * Math.PI * (t + (i % 2 ? 0.05 : -0.05))) / 40;
+  return { t, x: 2000 * Math.cos(a), y: 2000 * Math.sin(a), z: 100 };
+});
+
+describe('the road of a real lap', () => {
+  it('follows the positions, in metres and joined up', () => {
+    const { line } = lapRoad(points, places)!;
+    for (const [x, y, z] of line) {
+      expect(Math.abs(Math.hypot(x, y) - 200)).toBeLessThan(1);
+      expect(z).toBeCloseTo(10, 5);
+    }
+    const gaps = line.map((p, i) => Math.hypot(p[0] - line[(i + 1) % line.length][0], p[1] - line[(i + 1) % line.length][1]));
+    expect(Math.max(...gaps)).toBeLessThan(3.2);
+    expect(Math.min(...gaps)).toBeGreaterThan(2.7);
+  });
+
+  it('moves the car at its speed, without the jumps of the positions', () => {
+    const { along } = lapRoad(points, places)!;
+    for (let t = 2; t < 38; t += 0.1) expect((along(t + 0.1) - along(t)) / 0.1).toBeCloseTo(LAP / 40, 0);
+  });
+
+  it('gives no road when positions are missing for a while', () => {
+    expect(lapRoad(points, places.filter((p) => p.t < 10 || p.t > 14))).toBeNull();
+    expect(lapRoad(points, [])).toBeNull();
+  });
+});

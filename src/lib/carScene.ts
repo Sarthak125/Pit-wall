@@ -16,9 +16,10 @@ import { createAir, createArrows } from './carAir';
 import { createDash, type Dash } from './carDash';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
+import { createRoad } from './carRoad';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
-export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit';
+export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit' | 'driver';
 
 export type Follow = 'tow' | 'corner';
 
@@ -40,10 +41,16 @@ export interface CarScene {
   tyres: (colour: string) => void;
   /** Real readings on the steering wheel's display, or null for the drawn one. */
   dash: (d: Dash | null) => void;
+  /** The road to drive on (see lib/lapRoad), or null for the studio. */
+  road: (line: [number, number, number][] | null) => void;
+  /** How far along the road the car is, in metres. */
+  drive: (along: number) => void;
   dispose: () => void;
 }
 
-type Outside = Exclude<CarView, 'cockpit'>;
+type Inside = 'cockpit' | 'driver';
+type Outside = Exclude<CarView, Inside>;
+const isInside = (v: CarView): v is Inside => v === 'cockpit' || v === 'driver';
 const VIEWS: Record<Outside, Vector3> = {
   front: new Vector3(6.6, 2.4, -4.6).normalize(),
   side: new Vector3(0, 0.9, -8).normalize(),
@@ -52,12 +59,18 @@ const VIEWS: Record<Outside, Vector3> = {
 };
 /** The middle of the car. */
 const MIDDLE = new Vector3(0.1, 0.4, 0);
-/** How wide the camera sees, in degrees: around the car, and in the cockpit. */
+/** How wide the camera sees around the car, in degrees. */
 const LENS = 30;
-const WIDE = 50;
-/** The cockpit view: from just above the driver's visor to the steering wheel. */
-const SEAT = new Vector3(0.46, 0.93, 0);
 const WHEEL = new Vector3(0.735, 0.64, 0);
+/** The views from inside. Cockpit: from just above the driver's visor to the steering wheel. Driver: from the visor over the wheel to the road. */
+const SEATS: Record<Inside, { from: Vector3; at: Vector3; lens: number }> = {
+  cockpit: { from: new Vector3(0.46, 0.93, 0), at: WHEEL, lens: 50 },
+  driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.655, 0), lens: 68 },
+};
+/** How far the camera sees, in metres: in the studio, and on the road. */
+const NEAR_BY = 60;
+const FAR_AWAY = 900;
+const TYRE_RADIUS = 0.358;
 /** The way in and out bends around this point above the back of the car, so the camera does not go through the halo. */
 const OVER = new Vector3(-2.5, 3, -2);
 const FLIGHT_MS = 1600;
@@ -263,7 +276,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const second = new Group().add(twin, new Group().add(shadow.clone()), air.second, arrows2.group);
   second.visible = false;
   const dash = createDash(WHEEL);
-  scene.add(air.mesh, arrows.group, air.wake, second, dash.mesh);
+  const road = createRoad();
+  scene.add(air.mesh, arrows.group, air.wake, second, dash.mesh, road.group);
 
   // The names, drawn over the picture. The buttons under the car say the same, so screen readers skip these.
   const layer = Object.assign(document.createElement('div'), { className: 'car3d-names', hidden: true });
@@ -281,7 +295,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   });
 
   const centre = MIDDLE.clone();
-  const camera = new PerspectiveCamera(LENS, 1, 0.05, 60);
+  const camera = new PerspectiveCamera(LENS, 1, 0.05, NEAR_BY);
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(centre);
   controls.enablePan = false;
@@ -310,8 +324,10 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   /** Air that nobody can see is not worth the battery. */
   let onScreen = true;
   let turnTo: Vector3 | null = null;
-  /** In the cockpit, or on the way in. */
-  let seated = false;
+  /** The view from inside the camera is in, or on its way to. */
+  let seated: Inside | null = null;
+  /** How far the wheels have rolled, in radians. */
+  let rolled = 0;
   /** The camera's way into or out of the cockpit, with `t` from 0 to 1. */
   let flight: { from: Shot; via: Vector3; to: CarView; t: number } | null = null;
   let frame = 0;
@@ -398,17 +414,17 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     controls.enableDamping = true;
   }
   function fly(to: CarView) {
-    flight = { from: shot(), via: seated && to === 'cockpit' ? SEAT : OVER, to, t: 0 };
+    flight = { from: shot(), via: seated && isInside(to) ? SEATS[to].from : OVER, to, t: 0 };
     settle();
-    seated = to === 'cockpit';
+    seated = isInside(to) ? to : null;
     controls.enabled = false;
   }
   /** One step of the flight. The end is worked out again each time, because the car can come apart on the way. */
   function flyOn({ from, via, to, t }: NonNullable<typeof flight>) {
-    if (to === 'cockpit') {
-      camera.position.copy(SEAT);
-      controls.target.copy(WHEEL);
-      lens(WIDE, 0, 0);
+    if (isInside(to)) {
+      camera.position.copy(SEATS[to].from);
+      controls.target.copy(SEATS[to].at);
+      lens(SEATS[to].lens, 0, 0);
     } else {
       camera.position.copy(VIEWS[to]).multiplyScalar(fit).add(centre);
       controls.target.copy(centre);
@@ -424,7 +440,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       lens(mix(from.lens, end.lens), mix(from.x, end.x), mix(from.y, end.y));
     } else {
       flight = null;
-      controls.enabled = true;
+      controls.enabled = to !== 'driver';
       limit();
     }
     camera.lookAt(controls.target);
@@ -559,7 +575,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     if (flight) {
       flight.t = calm.matches ? 1 : Math.min(1, flight.t + elapsed / FLIGHT_MS);
       flyOn(flight);
-    } else if (seated) {
+    } else if (seated === 'driver') camera.lookAt(controls.target);
+    else if (seated) {
       moving = controls.update();
       if (!moving) settle();
     } else moving = orbit(shift, step, elapsed);
@@ -591,8 +608,9 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   }
 
   function place() {
-    for (const { object, home, away, hinge } of parts) {
+    for (const { object, name, home, away, hinge } of parts) {
       object.position.copy(home);
+      if (name === 'wheels') object.rotation.z = rolled;
       if (hinge) {
         const turn = new Quaternion().setFromAxisAngle(hinge.axis, hinge.angle * open);
         object.position.sub(hinge.at).applyQuaternion(turn).add(hinge.at);
@@ -610,7 +628,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     camera.aspect = w / h;
-    if (seated) lens(WIDE, 0, 0);
+    if (seated) lens(SEATS[seated].lens, 0, 0);
     else if (!flight) frameCar();
     renderer.setSize(w, h);
     invalidate();
@@ -700,7 +718,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     view(v) {
       sweep = 0;
       turnTo = null;
-      if (v === 'cockpit' || seated || flight) fly(v);
+      if (isInside(v) || seated || flight) fly(v);
       else turnTo = VIEWS[v];
       invalidate();
     },
@@ -714,6 +732,15 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       for (const m of materials) if (m.name === 'band') (m as MeshStandardMaterial).color.set(colour);
       invalidate();
     },
+    road(line) {
+      road.build(line);
+      light.visible = !line;
+      camera.far = line ? FAR_AWAY : NEAR_BY;
+      camera.updateProjectionMatrix();
+      if (!line) { rolled = 0; place(); }
+      invalidate();
+    },
+    drive(along) { road.at(along); rolled = -(along / TYRE_RADIUS) % (2 * Math.PI); place(); invalidate(); },
     dash(d) { if (dash.show(d)) invalidate(); },
     dispose() {
       cancelAnimationFrame(frame);
@@ -722,6 +749,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       watcher.disconnect();
       air.dispose();
       dash.dispose();
+      road.dispose();
       arrows.dispose();
       arrows2.dispose();
       controls.dispose();
