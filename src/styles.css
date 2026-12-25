@@ -1109,7 +1109,7 @@ html { zoom: 1.1; }
 .cb-acts .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .cb-strip { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
 .cb-strip a { display: flex; align-items: flex-end; justify-content: center; height: 34px; border-radius: 5px; background: var(--raised-3); color: var(--muted); font: 600 10px var(--mono); padding-bottom: 2px; text-decoration: none; }
-.cb-strip a[style] { background: var(--c); color: rgba(0, 0, 0, 0.65); }
+.cb-strip a[style] { background: var(--c); color: #000; }
 .cb-strip a.now { outline: 2px solid var(--text); outline-offset: 1px; color: var(--text); }
 .cb-cap { margin-top: 6px; }
 @media (max-width: 860px) {

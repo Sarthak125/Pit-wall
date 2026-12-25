@@ -31,6 +31,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 - Lap time comparison, "Fastest laps: speed and gap": the gap could be up to about two seconds wrong in slow corners, and the speed lines and the track map's colours wrong with it, when OpenF1's start of a lap was a second off, for example Norris at Abu Dhabi. The official times now line up the clocks of the two laps.
 - 3D car, real lap: the rival could show up to about two seconds ahead or behind in slow corners when OpenF1's start of a lap was a second off, for example Norris at Abu Dhabi. The official times now line up the clocks of the two laps.
 - 3D car, real lap: the road at Suzuka no longer has a bump where the track crosses over itself, and the car no longer twitches where OpenF1 missed some of its positions.
+- Calendar: the round numbers on the strip of winning teams are black, so they are easier to read on the team colours.
 - Lap time comparison: a lap whose time was deleted, for example for track limits, no longer counts as a driver's best or fastest lap.
 - iPhone and Safari: the dropdowns (season, team, driver, sorting, settings) are as tall as the buttons beside them. Safari drew them at about half that height, which made them hard to tap.
 - Phones held sideways: the page keeps clear of the camera cut-out, which covered its left edge.
