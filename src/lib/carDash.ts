@@ -1,5 +1,6 @@
 /** The steering wheel's display while the car follows a real lap: a picture laid over the drawn display and lights of the model. */
-import { CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { CanvasTexture, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three';
+import { ACROSS, OUT, UP, WHEEL } from './carSteer';
 
 /** What the display shows. A null is a reading OpenF1 does not have. */
 export interface Dash {
@@ -13,10 +14,8 @@ export interface Dash {
 }
 
 const [W, H] = [1024, 572];
-/** The wheel's face, as in scripts/car3d/build_car.py: across it, up it and towards the driver. */
-const [ACROSS, UP, OUT] = [new Vector3(0, 0, 1), new Vector3(0.469, 0.883, 0), new Vector3(-0.883, 0.469, 0)];
 
-export function createDash(wheel: Vector3) {
+export function createDash() {
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const g = canvas.getContext('2d')!;
   const map = new CanvasTexture(canvas);
@@ -24,8 +23,16 @@ export function createDash(wheel: Vector3) {
   map.anisotropy = 4;
   const material = new MeshBasicMaterial({ map, toneMapped: false });
   const mesh = new Mesh(new PlaneGeometry(0.094, 0.0525), material);
-  mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(ACROSS, UP, OUT));
-  mesh.position.copy(wheel).addScaledVector(UP, 0.0218).addScaledVector(OUT, 0.0225);
+  const upright = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(ACROSS, UP, OUT));
+  const from = new Vector3().addScaledVector(UP, 0.0218).addScaledVector(OUT, 0.0225);
+  const axis = OUT.clone().normalize();
+  /** Turns with the steering wheel, by this many radians to the left. */
+  const turn = (angle: number) => {
+    const by = new Quaternion().setFromAxisAngle(axis, angle);
+    mesh.quaternion.copy(by).multiply(upright);
+    mesh.position.copy(from).applyQuaternion(by).add(WHEEL);
+  };
+  turn(0);
   mesh.visible = false;
   let shown = '';
   const write = (text: string, x: number, y: number, size: number, colour = '#eef2f6') => {
@@ -35,6 +42,7 @@ export function createDash(wheel: Vector3) {
   };
   return {
     mesh,
+    turn,
     /** Draws the display, or hides it. Says whether anything changed. */
     show(d: Dash | null) {
       const next = JSON.stringify(d);

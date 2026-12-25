@@ -17,6 +17,7 @@ import { createDash, type Dash } from './carDash';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { createRoad } from './carRoad';
+import { addSteer, steerShader, WHEEL } from './carSteer';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit' | 'driver';
@@ -61,16 +62,19 @@ const VIEWS: Record<Outside, Vector3> = {
 const MIDDLE = new Vector3(0.1, 0.4, 0);
 /** How wide the camera sees around the car, in degrees. */
 const LENS = 30;
-const WHEEL = new Vector3(0.735, 0.64, 0);
 /** The views from inside. Cockpit: from just above the driver's visor to the steering wheel. Driver: from the visor over the wheel to the road. */
 const SEATS: Record<Inside, { from: Vector3; at: Vector3; lens: number }> = {
   cockpit: { from: new Vector3(0.46, 0.93, 0), at: WHEEL, lens: 50 },
-  driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.655, 0), lens: 68 },
+  driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.63, 0), lens: 70 },
 };
 /** How far the camera sees, in metres: in the studio, and on the road. */
 const NEAR_BY = 60;
 const FAR_AWAY = 900;
 const TYRE_RADIUS = 0.358;
+const WHEELBASE = 3.4;
+/** How far the steering wheel turns for each degree of the front wheels, and at most (radians). Our own choice: teams do not publish theirs. */
+const STEERING = 9;
+const FULL_LOCK = 0.95;
 /** The way in and out bends around this point above the back of the car, so the camera does not go through the halo. */
 const OVER = new Vector3(-2.5, 3, -2);
 const FLIGHT_MS = 1600;
@@ -137,6 +141,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
 
   // The soft shading stored in the model: how much light reaches each point, with the car in one piece (red) and with each part on its own (green).
   const uAlone = { value: 0 };
+  const uSteer = { value: 0 };
   const shade = (material: Material) => {
     const before = material.onBeforeCompile;
     // three.js tells shaders apart by this text, and the step below reads the same for painted and plain parts.
@@ -145,6 +150,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     material.onBeforeCompile = (shader, r) => {
       before.call(material, shader, r);
       shader.uniforms.uAlone = uAlone;
+      shader.uniforms.uSteer = uSteer;
+      shader.vertexShader = steerShader(shader.vertexShader);
       shader.fragmentShader = `uniform float uAlone;\n${shader.fragmentShader
         .replace('#include <color_fragment>', '')
         .replace('#include <opaque_fragment>', 'outgoingLight *= 0.3 + 0.7 * mix(vColor.r, vColor.g, uAlone);\n#include <opaque_fragment>')}`;
@@ -176,6 +183,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const meshes: { mesh: Mesh; material: Material }[] = [];
     object.traverse((o) => {
       if (!(o instanceof Mesh)) return;
+      if (name === 'driver' || name === 'monocoque') addSteer(o.geometry, name, o.matrixWorld);
       let material = o.material as MeshStandardMaterial;
       const as = paintFor(name, material.name);
       if (as) {
@@ -275,7 +283,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   const arrows2 = createArrows();
   const second = new Group().add(twin, new Group().add(shadow.clone()), air.second, arrows2.group);
   second.visible = false;
-  const dash = createDash(WHEEL);
+  const dash = createDash();
   const road = createRoad();
   scene.add(air.mesh, arrows.group, air.wake, second, dash.mesh, road.group);
 
@@ -328,6 +336,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let seated: Inside | null = null;
   /** How far the wheels have rolled, in radians. */
   let rolled = 0;
+  /** How far the front wheels point to the left, in radians. */
+  let steered = 0;
   /** The camera's way into or out of the cockpit, with `t` from 0 to 1. */
   let flight: { from: Shot; via: Vector3; to: CarView; t: number } | null = null;
   let frame = 0;
@@ -608,9 +618,11 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   }
 
   function place() {
+    uSteer.value = FULL_LOCK * Math.tanh((steered * STEERING) / FULL_LOCK); // slows down towards the end instead of stopping
+    dash.turn(uSteer.value);
     for (const { object, name, home, away, hinge } of parts) {
       object.position.copy(home);
-      if (name === 'wheels') object.rotation.z = rolled;
+      if (name === 'wheels') object.rotation.set(0, object.name.startsWith('wheel_f') ? steered : 0, rolled, 'YXZ');
       if (hinge) {
         const turn = new Quaternion().setFromAxisAngle(hinge.axis, hinge.angle * open);
         object.position.sub(hinge.at).applyQuaternion(turn).add(hinge.at);
@@ -737,10 +749,15 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       light.visible = !line;
       camera.far = line ? FAR_AWAY : NEAR_BY;
       camera.updateProjectionMatrix();
-      if (!line) { rolled = 0; place(); }
+      if (!line) { rolled = steered = 0; place(); }
       invalidate();
     },
-    drive(along) { road.at(along); rolled = -(along / TYRE_RADIUS) % (2 * Math.PI); place(); invalidate(); },
+    drive(along) {
+      steered = -Math.atan(WHEELBASE * road.at(along));
+      rolled = -(along / TYRE_RADIUS) % (2 * Math.PI);
+      place();
+      invalidate();
+    },
     dash(d) { if (dash.show(d)) invalidate(); },
     dispose() {
       cancelAnimationFrame(frame);

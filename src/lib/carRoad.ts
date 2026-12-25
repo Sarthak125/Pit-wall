@@ -50,6 +50,7 @@ export function createRoad() {
   let places: Vector3[] = [];
   let ahead: Vector3[] = [];
   const stick = new BoxGeometry(0.1, 0.9, 0.1);
+  let bends: number[] = [];
   let metres = 1;
   const clear = () => {
     for (const o of [...group.children] as Mesh[]) { if (o.geometry !== stick) o.geometry.dispose(); if (o instanceof InstancedMesh) o.dispose(); }
@@ -69,11 +70,13 @@ export function createRoad() {
       metres = places.reduce((sum, p, i) => sum + p.distanceTo(places[(i + 1) % n]), 0) / n;
       const position: number[] = [], road: number[] = [], index: number[] = [], posts: Matrix4[] = [];
       let nextPost = 0;
+      bends = [];
       for (let i = 0; i <= n; i++) {
         const k = i % n;
         const right = ahead[k].clone().cross(UP).normalize();
         // How sharply the road turns here, positive to the right (one over the radius).
         const bend = ahead[(k + 2) % n].clone().sub(ahead[(k - 2 + n) % n]).dot(right) / (4 * metres);
+        bends[k] = bend;
         // On the inside of a tight corner there is less room than the ground is wide, and it would fold over.
         const side = (across: number) => places[k].clone().addScaledVector(right, across * bend > 0 ? Math.sign(across) * Math.min(Math.abs(across), 0.85 / Math.abs(bend)) : across);
         for (const across of ACROSS) {
@@ -100,10 +103,10 @@ export function createRoad() {
       ribbon.frustumCulled = sticks.frustumCulled = false;
       group.add(ribbon, sticks);
     },
-    /** Moves the road so that the car is this many metres along it. */
+    /** Moves the road so that the car is this many metres along it. Gives how sharply it turns there: one over the radius, above 0 to the right. */
     at(along: number) {
       const n = places.length;
-      if (!n) return;
+      if (!n) return 0;
       const k = (((along / metres) % n) + n) % n;
       const [i, f] = [Math.floor(k) % n, k % 1];
       const next = (i + 1) % n;
@@ -112,6 +115,15 @@ export function createRoad() {
       const here = places[i].clone().lerp(places[next], f);
       group.matrix.makeBasis(forward, right.clone().cross(forward), right).setPosition(here).invert();
       group.matrixWorldNeedsUpdate = true;
+      // Over some 25 metres, so that small errors in the positions do not shake the wheel.
+      let bend = 0;
+      let all = 0;
+      for (let j = -4; j <= 5; j++) {
+        const w = Math.max(0, 1 - Math.abs(j - f) / 4.5);
+        bend += bends[(i + j + n) % n] * w;
+        all += w;
+      }
+      return bend / all;
     },
     dispose() { clear(); stick.dispose(); surface.dispose(); post.dispose(); },
   };
