@@ -16,6 +16,7 @@ import { createAir, createArrows } from './carAir';
 import { createDash, type Dash } from './carDash';
 import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
+import { createGhost } from './carGhost';
 import { createRoad } from './carRoad';
 import { addSteer, steerShader, WHEEL } from './carSteer';
 import type { Hands } from './lapHands';
@@ -47,8 +48,10 @@ export interface CarScene {
   road: (line: [number, number, number][] | null) => void;
   /** What the driver's hands press (see lib/lapHands). */
   hands: (h: Hands) => void;
-  /** How far along the road the car is, in metres. */
-  drive: (along: number) => void;
+  /** The colour of a rival on the same road, or null for none. */
+  rival: (colour: string | null) => void;
+  /** How far along the road the car is, in metres, and where the rival is (see lib/lapRival). */
+  drive: (along: number, rival?: { along: number; across: number }) => void;
   dispose: () => void;
 }
 
@@ -353,6 +356,8 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   let checked = 0;
   const invalidate = () => { frame ||= requestAnimationFrame(draw); };
 
+  /** The rival's car, made when there first is one. */
+  let rivalCar: ReturnType<typeof createGhost> | null = null;
   let picked: CarPart | null = null;
   /** The point each name belongs to, on the side of the car you are looking at. */
   function aim() {
@@ -598,6 +603,11 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     const { x, z } = camera.position;
     edge.position.set(-x, 3.5, -z);
     edge.intensity = (2 * Math.hypot(x, z)) / camera.position.length();
+    if (rivalCar?.group.visible) {
+      // Side by side in the seat you would sit inside it, so it fades away there. The gap says where it is.
+      const metres = Math.hypot(rivalCar.group.matrix.elements[12], rivalCar.group.matrix.elements[14]);
+      rivalCar.uniforms.uShow.value = seated ? Math.min(1, Math.max(0, (metres - 4) / 4)) : 1;
+    }
     renderer.render(scene, camera);
     let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo || settling || uShow.value !== showTo || force !== forceTo || (!!speed && onScreen && !calm.matches);
     // The names appear as the car comes apart.
@@ -761,8 +771,29 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       uHands.value.set(...h);
       invalidate();
     },
-    drive(along) {
+    rival(colour) {
+      if (colour && !rivalCar) {
+        const now = [apart, open, rolled, steered];
+        [apart, open, rolled, steered] = [0, 0, 0, 0];
+        place();
+        gltf.scene.updateMatrixWorld(true);
+        // Nobody can see its engine and battery.
+        rivalCar = createGhost(parts.filter((p) => p.name !== 'power_unit' && p.name !== 'battery').map((p) => p.object));
+        [apart, open, rolled, steered] = now;
+        place();
+        scene.add(rivalCar.group);
+      }
+      if (!rivalCar) return;
+      rivalCar.group.visible = !!colour;
+      if (colour) rivalCar.uniforms.uColour.value.set(colour);
+      invalidate();
+    },
+    drive(along, rival) {
       steered = -Math.atan(WHEELBASE * road.at(along));
+      if (rival && rivalCar) {
+        rivalCar.group.matrix.copy(road.pose(rival.along, rival.across)).premultiply(road.group.matrix);
+        rivalCar.group.matrixWorldNeedsUpdate = true;
+      }
       rolled = -(along / TYRE_RADIUS) % (2 * Math.PI);
       place();
       invalidate();
@@ -776,6 +807,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       air.dispose();
       dash.dispose();
       road.dispose();
+      rivalCar?.dispose();
       arrows.dispose();
       arrows2.dispose();
       controls.dispose();

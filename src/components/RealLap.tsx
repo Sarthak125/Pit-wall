@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import type { Race } from '../api/jolpica';
+import type { Race, RaceWithResults } from '../api/jolpica';
 import { findMeeting, meetingSessions, openf1, type CarData, type CarLocation, type Lap, type RaceControlMsg } from '../api/openf1';
 import type { CarScene } from '../lib/carScene';
 import { fmtLap } from '../lib/format';
 import { lapHands } from '../lib/lapHands';
+import { lapRival } from '../lib/lapRival';
 import { lapRoad } from '../lib/lapRoad';
 import { lapsThatCount } from '../lib/raceControl';
 import { getLayout } from '../lib/sectorLines';
 import { fastestLap, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
+import { teamColour } from '../lib/teams';
 import { geometry } from '../lib/trackGeometry';
 import { ErrorBox } from './States';
 
@@ -34,41 +36,71 @@ async function loadLap(race: Race, driver: number, signal: AbortSignal) {
   const { points } = lapTrace(rows, start, lap.lap_duration!);
   if (points.length < 20) return null;
   const where = places.filter((p) => p.x || p.y).map((p) => ({ t: (Date.parse(p.date) - start) / 1000, x: p.x, y: p.y, z: p.z })).sort((a, b) => a.t - b.t);
-  return { points, where, layout, road: lapRoad(points, where), hands: lapHands(points), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
+  // When it passed the start, the sector lines and the finish.
+  const [one, two] = [lap.duration_sector_1, lap.duration_sector_2];
+  const marks = [0, ...(one && two ? [one, one + two] : []), lap.lap_duration!];
+  return { points, where, layout, marks, road: lapRoad(points, where), hands: lapHands(points), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
 }
 
 type LoadedLap = NonNullable<Awaited<ReturnType<typeof loadLap>>>;
 
+const useLap = (race: Race | undefined, driver: string | undefined) => useQuery({
+  queryKey: ['real-lap', race?.season, race?.round, driver],
+  enabled: !!race && !!driver,
+  staleTime: Infinity,
+  queryFn: ({ signal }) => loadLap(race!, Number(driver), signal),
+});
+
 /** Pick a race, and the car follows this driver's fastest qualifying lap in it. */
-export function RealLap({ races, number, name, ...rest }: { car: CarScene; races: Race[]; number: string; name: string; colour: string; inside: boolean }) {
+export function RealLap({ races, number, name, ...rest }: { car: CarScene; races: RaceWithResults[]; number: string; name: string; colour: string; inside: boolean }) {
   const [round, setRound] = useState('');
   const race = races.find((r) => r.round === round) ?? races.at(-1);
-  const lap = useQuery({
-    queryKey: ['real-lap', race?.season, race?.round, number],
-    enabled: !!race && !!number,
-    staleTime: Infinity,
-    queryFn: ({ signal }) => loadLap(race!, Number(number), signal),
-  });
+  const lap = useLap(race, number);
+  // Kept from race to race, for as long as that driver took part.
+  const [against, setAgainst] = useState('');
+  const others = (race?.Results ?? []).filter((r) => r.number !== number).sort((a, b) => a.Driver.familyName.localeCompare(b.Driver.familyName));
+  const other = others.find((r) => r.Driver.driverId === against);
+  const second = useLap(race, other?.number);
+  const colours = other && teamColour(other.Constructor.constructorId);
+  const rival = other && second.data?.road && lap.data?.road ? { lap: second.data, name: other.Driver.familyName, colour: colours === rest.colour ? '#ffffff' : colours! } : null;
   if (!race) return <div className="car3d-text"><p>There is no lap to show for this season. Car readings start in 2023.</p></div>;
   return (
     <>
-      {lap.data && <LapPlayer key={race.round} lap={lap.data} track={race.raceName} {...rest} />}
+      {lap.data && <LapPlayer key={race.round} lap={lap.data} track={race.raceName} rival={rival} {...rest} />}
       <label className="car3d-row">
         <span className="kicker">Race</span>
         <select className="select" aria-label="Race" value={race.round} onChange={(e) => setRound(e.target.value)}>
           {races.map((r) => <option key={r.round} value={r.round}>{r.raceName}</option>)}
         </select>
       </label>
+      {lap.data?.road && (
+        <label className="car3d-row">
+          <span className="kicker">Rival</span>
+          <select className="select" aria-label="Rival" value={other ? against : ''} onChange={(e) => setAgainst(e.target.value)}>
+            <option value="">Nobody</option>
+            {others.map((r) => <option key={r.Driver.driverId} value={r.Driver.driverId}>{r.Driver.givenName} {r.Driver.familyName}</option>)}
+          </select>
+        </label>
+      )}
+      {other && second.error && <ErrorBox error={second.error} what={`${other.Driver.familyName}'s lap`} />}
       {lap.error && <ErrorBox error={lap.error} what="this lap" />}
       <div className="car3d-text" role="status">
         <p>{lap.isLoading ? 'Loading the lap…' : lap.data ? `${name}'s fastest lap in qualifying for the ${race.raceName}.` : !lap.error && `There are no car readings for a timed lap by ${name} in qualifying for the ${race.raceName}.`}</p>
+        {other && lap.data && !second.error && <p>{second.isLoading ? `Loading ${other.Driver.familyName}'s lap…` : rival ? versus(rival.name, rival.lap.seconds, lap.data.seconds) : `${other.Driver.familyName}'s lap can't be shown: OpenF1 has no timed lap for it, or too few readings.`}</p>}
       </div>
     </>
   );
 }
 
+function versus(name: string, theirs: number, mine: number) {
+  const by = Math.round((theirs - mine) * 1000) / 1000;
+  return `${name}'s fastest lap was ${fmtLap(theirs)}, ${by ? `${Math.abs(by).toFixed(3)} s ${by < 0 ? 'quicker' : 'slower'}` : 'exactly as quick'}.`;
+}
+
+interface Against { lap: LoadedLap; name: string; colour: string }
+
 /** Plays a lap at its real speed: its readings on the steering wheel and in numbers, and where the car is on the track. */
-function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: LoadedLap; track: string; colour: string; inside: boolean }) {
+function LapPlayer({ car, lap, track, colour, inside, rival }: { car: CarScene; lap: LoadedLap; track: string; colour: string; inside: boolean; rival: Against | null }) {
   const [t, setT] = useState(0);
   // It starts by itself, unless the visitor asked for less movement.
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -102,7 +134,14 @@ function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: Lo
 
   useEffect(() => { car.road(lap.road?.line ?? null); return () => car.road(null); }, [car, lap]);
   useEffect(() => car.hands(lap.hands(t)), [car, lap, t]);
-  useEffect(() => { if (lap.road) car.drive(lap.road.along(t)); }, [car, lap, t]);
+  const theirs = rival?.lap;
+  const race = useMemo(() => (theirs?.road && lap.road ? lapRival({ road: lap.road, marks: lap.marks }, { road: theirs.road, marks: theirs.marks }) : null), [lap, theirs]);
+  const ghost = race ? rival!.colour : null;
+  useEffect(() => { car.rival(ghost); return () => car.rival(null); }, [car, ghost]);
+  useEffect(() => { if (lap.road) car.drive(lap.road.along(t), race?.at(t)); }, [car, lap, t, race, ghost]);
+  const then = theirs && t <= theirs.seconds ? readingAt(theirs.points, t) : null;
+  // Without readings of both cars nobody knows the gap, except at the finish.
+  const gap = race && (over || (now && (then || t > theirs!.seconds))) ? race.gap(t) : null;
 
   const map = useMemo(() => {
     const geo = lap.layout && lap.where.length > 20 ? geometry(lap.layout) : null;
@@ -116,6 +155,13 @@ function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: Lo
     const f = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
     return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
   }, [map, t]);
+  // The rival's place on the same road, so both dots sit on one line. The road counts in metres, the map in tenths.
+  const rivalSpot = useMemo(() => {
+    if (!map || !race || !lap.road) return null;
+    const { line } = lap.road;
+    const [x, y] = line[((Math.round((race.at(t).along / lap.road.length) * line.length) % line.length) + line.length) % line.length];
+    return map.project(x * 10, y * 10);
+  }, [map, race, lap, t]);
 
   const figure = (v: number | null | undefined) => (v == null ? '-' : v.toLocaleString('en-GB'));
   return (
@@ -132,6 +178,13 @@ function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: Lo
         <div><span>Gear</span><b className="mono">{figure(now?.gear)}</b></div>
         <div><span>Revs</span><b className="mono">{figure(now && Math.round(now.rpm / 100) * 100)}</b></div>
       </div>
+      {rival && (
+        <div className="car3d-data car3d-rival" role="group" aria-label="The rival now">
+          <div><span>{rival.name}</span><b className="mono">{gap == null ? '-' : Math.abs(gap).toFixed(over ? 3 : 2)}<small> s {gap == null ? '' : gap < 0 ? 'ahead' : 'behind'}</small></b></div>
+          <div><span>Speed</span><b className="mono">{figure(then && Math.round(then.speed))}<small> km/h</small></b></div>
+          <div><span>Gear</span><b className="mono">{figure(then?.gear)}</b></div>
+        </div>
+      )}
       <div className="car3d-pedals">
         <span>Throttle</span><div className="meter"><div style={{ width: `${now?.throttle ?? 0}%`, background: 'var(--green)' }} /></div>
         <span>Brake</span><div className="meter"><div style={{ width: now?.brake ? '100%' : 0, background: 'var(--down)' }} /></div>
@@ -139,6 +192,7 @@ function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: Lo
       {map && spot && (
         <svg viewBox={map.viewBox} className="tmap-svg static car3d-map" role="img" aria-label={`Where the car is on the track of the ${track}`}>
           <path d={map.path} className="tmap-edge" style={{ strokeWidth: map.size / 45 }} />
+          {rivalSpot && <circle cx={rivalSpot.x} cy={rivalSpot.y} r={map.size / 42} fill={rival!.colour} stroke="#0b0b0d" strokeWidth={map.size / 160} />}
           <circle cx={spot.x} cy={spot.y} r={map.size / 34} fill={colour} stroke="#fff" strokeWidth={map.size / 160} />
         </svg>
       )}

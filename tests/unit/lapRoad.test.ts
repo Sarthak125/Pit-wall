@@ -28,6 +28,17 @@ describe('the road of a real lap', () => {
     for (let t = 2; t < 38; t += 0.1) expect((along(t + 0.1) - along(t)) / 0.1).toBeCloseTo(LAP / 40, 0);
   });
 
+  it('drives on where the positions stand still for a moment', () => {
+    // They run ahead for a second and a half, then wait 1.2 seconds for the car to get there.
+    const stuck = places.map((p) => {
+      const early = p.t < 18.5 || p.t > 21.2 ? 0 : p.t < 20 ? (p.t - 18.5) * 0.8 : 21.2 - p.t;
+      const a = (2 * Math.PI * (p.t + early)) / 40;
+      return { ...p, x: 2000 * Math.cos(a), y: 2000 * Math.sin(a) };
+    });
+    const { along } = lapRoad(points.filter((p) => p.t < 18.3 || p.t > 21.3), stuck)!;
+    for (let t = 17; t < 23; t += 0.1) expect(Math.abs((along(t + 0.1) - along(t)) / 0.1 - LAP / 40)).toBeLessThan(4);
+  });
+
   it('gives no road when positions are missing for a while', () => {
     expect(lapRoad(points, places.filter((p) => p.t < 10 || p.t > 14))).toBeNull();
     expect(lapRoad(points, [])).toBeNull();

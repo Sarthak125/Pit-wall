@@ -57,9 +57,24 @@ export function createRoad() {
     group.clear();
   };
   const UP = new Vector3(0, 1, 0);
+  /** The point of the road this many metres along it, and how far on to the next (0 to 1). */
+  const spot = (along: number) => {
+    const n = places.length;
+    const k = (((along / metres) % n) + n) % n;
+    return { i: Math.floor(k) % n, f: k % 1 };
+  };
+  /** Where a car stands and points this many metres along the road, and `across` metres to the right of its line. */
+  const pose = (along: number, across = 0) => {
+    const { i, f } = spot(along);
+    const next = (i + 1) % places.length;
+    const forward = ahead[i].clone().lerp(ahead[next], f).normalize();
+    const right = forward.clone().cross(UP).normalize();
+    return new Matrix4().makeBasis(forward, right.clone().cross(forward), right).setPosition(places[i].clone().lerp(places[next], f).addScaledVector(right, across));
+  };
 
   return {
     group,
+    pose,
     /** Builds the road along these points (x and y as on a map, z the height), or takes it away. */
     build(line: [number, number, number][] | null) {
       clear();
@@ -107,13 +122,8 @@ export function createRoad() {
     at(along: number) {
       const n = places.length;
       if (!n) return 0;
-      const k = (((along / metres) % n) + n) % n;
-      const [i, f] = [Math.floor(k) % n, k % 1];
-      const next = (i + 1) % n;
-      const forward = ahead[i].clone().lerp(ahead[next], f).normalize();
-      const right = forward.clone().cross(UP).normalize();
-      const here = places[i].clone().lerp(places[next], f);
-      group.matrix.makeBasis(forward, right.clone().cross(forward), right).setPosition(here).invert();
+      const { i, f } = spot(along);
+      group.matrix.copy(pose(along)).invert();
       group.matrixWorldNeedsUpdate = true;
       // Over some 25 metres, so that small errors in the positions do not shake the wheel.
       let bend = 0;

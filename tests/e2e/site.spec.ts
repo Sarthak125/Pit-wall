@@ -1522,14 +1522,16 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   // Made-up readings: once around a circle at a steady speed, in 4th gear and from half way in 5th. The quicker lap was deleted.
   const lap = (n: number, start: string, seconds: number) => ({ session_key: 11416, driver_number: 44, lap_number: n, date_start: start, lap_duration: seconds, is_pit_out_lap: false });
   const [kept, deleted] = [lap(17, '2026-11-21T04:41:53.469000+00:00', 95.656), lap(15, '2026-11-21T04:38:27.352000+00:00', 95.253)];
-  const at = Date.parse(kept.date_start);
+  // The rival, one second slower and 20 minutes later.
+  const rival = { ...lap(9, '2026-11-21T05:01:00.000000+00:00', 96.656), driver_number: 63 };
   const asked: string[] = [];
   const answer = (path: string, rows: (url: URL) => unknown[]) => page.route((u) => u.hostname === 'api.openf1.org' && u.pathname === `/v1/${path}` && u.searchParams.get('session_key') === '11416', (r) => r.fulfill({ json: rows(new URL(r.request().url())) }));
   const readings = (of: (turn: number) => object) => (url: URL) => {
     asked.push(/date>([^&]+)/.exec(decodeURIComponent(url.search))![1]);
-    return Array.from({ length: 382 }, (_, i) => ({ date: new Date(at + i * 250 + 100).toISOString(), driver_number: 44, ...of((i * 0.25 + 0.1) / kept.lap_duration) }));
+    const { driver_number, date_start, lap_duration } = url.searchParams.get('driver_number') === '63' ? rival : kept;
+    return Array.from({ length: 382 }, (_, i) => ({ date: new Date(Date.parse(date_start) + i * 250 + 100).toISOString(), driver_number, ...of((i * 0.25 + 0.1) / lap_duration) }));
   };
-  await answer('laps', () => [deleted, kept]);
+  await answer('laps', (url) => (url.searchParams.get('driver_number') === '63' ? [rival] : [deleted, kept]));
   await answer('race_control', () => [{ date: '2026-11-21T04:41:00', category: 'Other', message: 'CAR 44 (HAM) TIME 1:35.253 DELETED - TRACK LIMITS AT TURN 1 LAP 15 20:40:02' }]);
   await answer('car_data', readings((turn) => ({ speed: 236, rpm: 11000, n_gear: turn < 0.5 ? 4 : 5, throttle: 100, brake: 0 })));
   await answer('location', readings((turn) => ({ x: 10_000 * Math.cos(2 * Math.PI * turn), y: -10_000 * Math.sin(2 * Math.PI * turn), z: 0 })));
@@ -1539,7 +1541,7 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   await expect(page.locator('.car3d-side')).toContainText("Hamilton's fastest lap in qualifying for the Las Vegas Grand Prix", { timeout: 40_000 });
   await expect(page.locator('.car3d-play')).toContainText('1:35.656');
   expect(new Set(asked)).toEqual(new Set(['2026-11-21T04:41:53.469Z']));
-  const [place, numbers] = [page.getByRole('slider', { name: 'Place in the lap' }), page.locator('.car3d-data')];
+  const [place, numbers] = [page.getByRole('slider', { name: 'Place in the lap' }), page.locator('.car3d-data').first()];
   await place.fill('10.5');
   for (const number of ['Speed236 km/h', 'Gear4', 'Revs11,000']) await expect(numbers).toContainText(number);
   await place.fill('60.5');
@@ -1549,6 +1551,17 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   await page.getByRole('button', { name: 'Side', exact: true }).click();
   await expect(page.getByText('Smooth air')).toBeVisible({ timeout: 40_000 });
   await expect(page.locator('.car3d-note')).toContainText('not measured');
+  // A rival on the same road, one second slower over the lap.
+  const [choice, against] = [page.getByRole('combobox', { name: 'Rival' }), page.getByRole('group', { name: 'The rival now' })];
+  await expect(choice.locator('option', { hasText: 'Hamilton' })).toHaveCount(0);
+  await expect(against).toHaveCount(0);
+  await choice.selectOption('George Russell');
+  await expect(page.locator('.car3d-side')).toContainText("Russell's fastest lap was 1:36.656, 1.000 s slower.", { timeout: 40_000 });
+  await place.fill('47.8');
+  await expect(against).toContainText(/Russell0\.(49|50|51) s behind/);
+  await expect(against).toContainText('Speed236 km/h');
+  await place.press('End');
+  await expect(against).toContainText('Russell1.000 s behind');
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await noSidewaysScroll(page);

@@ -29,15 +29,33 @@ export function lapWindow(l: Lap) {
 }
 
 /**
+ * Without the rows where the readings stood still. A pedal cannot be above 100%: where OpenF1 says 104, the speed, revs and gear
+ * are the last ones repeated, often from a few rows earlier, when the pedals still looked fine.
+ */
+function withoutFrozen(sorted: CarData[]): CarData[] {
+  const same = (a: CarData | undefined, b: CarData) => a?.speed === b.speed && a.rpm === b.rpm && a.n_gear === b.n_gear;
+  const kept: CarData[] = [];
+  let frozen: CarData | null = null;
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const r = sorted[i];
+    if (r.throttle > 100 || r.brake > 100) frozen = r;
+    else if (!frozen || !same(r, frozen) || !same(sorted[i - 1], frozen)) {
+      frozen = null;
+      kept.unshift(r);
+    }
+  }
+  return kept;
+}
+
+/**
  * A lap's readings with distance and time from the start of the lap. Readings start and stop a fraction of a second
  * away from the line, so the first and last are carried to the line (time 0 and the official lap time): the gap
  * between two laps then starts at zero and ends at the real difference in lap time.
  */
 export function lapTrace(rows: CarData[], lapStart: number, lapSeconds: number): { points: TracePoint[]; length: number } {
-  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date)).filter((r) => {
+  const sorted = withoutFrozen([...rows].sort((a, b) => a.date.localeCompare(b.date))).filter((r) => {
     const t = (Date.parse(r.date) - lapStart) / 1000;
-    // A pedal cannot be above 100%. Where OpenF1 says 104, the speed and gear seen next to it were the last ones repeated, so it looks like a missing reading.
-    return t > 0 && t < lapSeconds && r.throttle <= 100 && r.brake <= 100;
+    return t > 0 && t < lapSeconds;
   });
   if (!sorted.length) return { points: [], length: 0 };
   const reading = (r: CarData, t: number) => ({ t, speed: r.speed, throttle: r.throttle, brake: r.brake > 0 ? 100 : 0, gear: r.n_gear, rpm: r.rpm });

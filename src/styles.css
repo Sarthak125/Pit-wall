@@ -1555,6 +1555,7 @@ html { zoom: 1.1; }
 .car3d-scale { display: flex; justify-content: space-between; color: var(--faint); font-size: 11px; }
 /* One panel with thin lines between the numbers: the lines are the gaps. */
 .car3d-data { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--line); }
+.car3d-rival { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, 0.6fr); }
 .car3d-data > div { display: grid; gap: 3px; padding: 9px 12px; background: var(--inset); }
 .car3d-data span { color: var(--muted); font-size: 12px; }
 .car3d-data b { font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; }

@@ -5,6 +5,8 @@ export interface Place { t: number; x: number; y: number; z: number }
 export interface Road {
   /** The line, a point every STEP metres, joined up at the ends: x and y as on the track map, z is the height. All in metres. */
   line: [number, number, number][];
+  /** Once around that line, in metres. */
+  length: number;
   /** Metres along the line `t` seconds into the lap. */
   along: (t: number) => number;
 }
@@ -12,6 +14,10 @@ export interface Road {
 const STEP = 3;
 /** With a longer hole than this in the positions, the line would cut across the corners. */
 const HOLE_S = 2.5;
+/** With a longer hole than this in the speeds, only the positions say how far the car went. */
+const NO_SPEED_S = 1;
+/** How long before a standstill the positions are already wrong. */
+const STALL_S = 1.5;
 /** How far the line is smoothed, in metres, and how far the car's place on it, in seconds. */
 const SMOOTH_M = 7;
 const SMOOTH_S = 0.8;
@@ -63,16 +69,46 @@ export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
     return sum.map((v) => v / all) as [number, number, number];
   });
 
+  // No car stands still on a fast lap. Where the positions do, they ran on too far just before, so those say nothing about when it was where.
+  const stalls = at.flatMap((q, i) => (i && q.t - at[i - 1].t > 0.5 && reached[i] - reached[i - 1] < 5 * (q.t - at[i - 1].t) ? [{ from: at[i - 1].t - STALL_S, to: q.t }] : []));
+  const timed = at.map((q, i) => ({ t: q.t, m: reached[i] }));
+  for (const s of stalls) {
+    const first = timed.findIndex((q) => q.t > s.from);
+    const next = timed.findIndex((q) => q.t >= s.to);
+    if (first < 1) continue;
+    // Even steps between the good positions on both sides.
+    const [a, b] = [timed[first - 1], timed[next]];
+    const steps = Math.round((b.t - a.t) / 0.25);
+    timed.splice(first, next - first, ...Array.from({ length: steps - 1 }, (_, i) => ({ t: a.t + ((b.t - a.t) * (i + 1)) / steps, m: a.m + ((b.m - a.m) * (i + 1)) / steps })));
+  }
+
   // The speeds give a smooth ride but drift, the positions are right but jumpy: ride on the speeds, pulled gently to the positions.
+  /** How far the car was by its positions alone: a curve (a weighted parabola) through those around `t`. */
+  const byPlaces = (t: number) => {
+    const [s, y] = [[0, 0, 0, 0, 0], [0, 0, 0]];
+    timed.forEach((q) => {
+      const x = q.t - t;
+      if (Math.abs(x) > 4 * SMOOTH_S) return;
+      const w = bell(x, SMOOTH_S);
+      s.forEach((_, k) => { s[k] += w * x ** k; });
+      y.forEach((_, k) => { y[k] += w * x ** k * q.m; });
+    });
+    const three = (a: number, b: number, c: number) => a * (s[2] * s[4] - s[3] ** 2) - b * (s[1] * s[4] - s[2] * s[3]) + c * (s[1] * s[3] - s[2] ** 2);
+    return three(y[0], y[1], y[2]) / three(s[0], s[1], s[2]);
+  };
+  const hole = (i: number) => points[i].t - points[i - 1].t > NO_SPEED_S;
+  const metresAt = [0];
+  for (let i = 1; i < points.length; i++) metresAt.push(metresAt[i - 1] + (hole(i) ? byPlaces(points[i].t) - byPlaces(points[i - 1].t) : points[i].d - points[i - 1].d));
   const driven = (t: number) => {
     const next = points.findIndex((p) => p.t >= t);
     const i = next < 0 ? points.length - 1 : Math.max(1, next);
     const [a, b] = [points[i - 1], points[i]];
+    if (hole(i)) return metresAt[i - 1] + byPlaces(t) - byPlaces(a.t);
     const f = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
     // The speed changes evenly between two readings.
-    return a.d + (((a.speed + ((b.speed - a.speed) * f) / 2) / 3.6) * (b.t - a.t)) * f;
+    return metresAt[i - 1] + (((a.speed + ((b.speed - a.speed) * f) / 2) / 3.6) * (b.t - a.t)) * f;
   };
-  const off = at.map((q, i) => ({ t: q.t, by: reached[i] - driven(q.t) }));
+  const off = timed.map((q) => ({ t: q.t, by: q.m - driven(q.t) }));
   const along = (t: number) => {
     let sum = 0;
     let all = 0;
@@ -84,5 +120,5 @@ export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
     }
     return driven(t) + (all ? sum / all : 0);
   };
-  return { line, along };
+  return { line, along, length: line.reduce((sum, p, i) => sum + Math.hypot(...p.map((v, j) => v - line[(i + 1) % count][j])), 0) };
 }

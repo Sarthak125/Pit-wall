@@ -35,12 +35,14 @@ describe('lap telemetry', () => {
   it('leaves out missing readings (104%) and says so in the hole they leave', () => {
     const rows = readings(60, (t) => 100 + t).map((r) => {
       const t = (Date.parse(r.date) - T0) / 1000;
-      return t > 20 && t < 24 ? { ...r, speed: 308, throttle: 104, brake: 104 } : { ...r, n_gear: t < 40 ? 7 : 8 };
+      // It stands still from 18 seconds, two seconds before the 104s.
+      return t > 18 && t < 24 ? { ...r, speed: 118, n_gear: 7, ...(t > 20 && { throttle: 104, brake: 104 }) } : { ...r, n_gear: t < 40 ? 7 : 8 };
     });
     const { points } = lapTrace(rows, T0, 60);
     expect(Math.max(...points.map((p) => p.speed))).toBeLessThan(160);
     expect(points.some((p) => p.brake)).toBe(false);
     expect(readingAt(points, 22)).toBeNull();
+    expect(readingAt(points, 19)).toBeNull();
     expect(readingAt(points, 10)!.speed).toBeCloseTo(110, 5);
     expect([readingAt(points, 39.9)!.gear, readingAt(points, 41)!.gear]).toEqual([7, 8]);
     expect(readingAt(points, 0)).toMatchObject({ gear: 7 });

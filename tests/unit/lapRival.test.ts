@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { lapRival } from '../../src/lib/lapRival';
+import { lapRoad, type Place } from '../../src/lib/lapRoad';
+import type { TracePoint } from '../../src/lib/telemetry';
+
+/** A lap of a round track, `radius` metres from the middle, clockwise, in `seconds`: the turn made after `t` seconds is `turn(t)`, 1 for a whole lap. */
+function lap(seconds: number, radius = 300, turn = (t: number) => t / seconds) {
+  const length = 2 * Math.PI * radius;
+  const times = Array.from({ length: Math.floor(seconds * 4) }, (_, i) => i / 4);
+  const speed = (t: number) => ((turn(t + 0.01) - turn(t - 0.01)) / 0.02) * length * 3.6;
+  const points: TracePoint[] = [...times, seconds].map((t) => ({ t, d: turn(t) * length, speed: speed(t), throttle: 100, brake: 0, gear: 5, rpm: 10000 }));
+  const places: Place[] = times.map((t) => ({ t, x: 10 * radius * Math.cos(-2 * Math.PI * turn(t)), y: 10 * radius * Math.sin(-2 * Math.PI * turn(t)), z: 0 }));
+  return { points, places, road: lapRoad(points, places)!, marks: [0, seconds] };
+}
+
+describe('two real laps on one road', () => {
+  const [mine, slower] = [lap(40), lap(42)];
+
+  it('gives the gap, from nothing at the start to the difference in lap time at the finish', () => {
+    const { gap } = lapRival(mine, slower);
+    expect(gap(0)).toBeCloseTo(0, 5);
+    expect(gap(20)).toBeCloseTo(1, 1);
+    expect(gap(40)).toBeCloseTo(2, 5);
+    expect(lapRival(slower, mine).gap(42)).toBeCloseTo(-2, 5);
+  });
+
+  it('puts the rival on my road, on the side it drove', () => {
+    const wide = lapRival(mine, lap(42, 303)); // going round to the right, further out is to the left
+    const length = 2 * Math.PI * 300;
+    for (const t of [5, 20, 35]) {
+      expect(Math.abs(wide.at(t).along - (length * t) / 42)).toBeLessThan(3);
+      expect(wide.at(t).across).toBeCloseTo(-3, 0);
+    }
+    // After its finish it drives on.
+    const ahead = lapRival(slower, mine);
+    expect(ahead.at(41).along - ahead.at(40).along).toBeCloseTo(length / 40, 0);
+  });
+
+  it('is exact at the official sector times', () => {
+    const { gap } = lapRival({ ...mine, marks: [0, 10, 25, 40] }, { ...slower, marks: [0, 10.9, 26, 42] });
+    expect(gap(10)).toBeCloseTo(0.9, 2);
+    expect(gap(25)).toBeCloseTo(1, 2);
+  });
+
+  it('follows the positions where the speeds are missing', () => {
+    // Braking to a third of the speed and away again, with no speed readings meanwhile.
+    const turn = (t: number) => (t - 6 * Math.sin((2 * Math.PI * t) / 40) / 2) / 40;
+    const whole = lap(40, 300, turn);
+    const holed = lapRoad(whole.points.filter((p) => p.t < 10 || p.t > 30), whole.places)!;
+    for (let t = 8; t < 32; t += 0.5) expect(Math.abs(holed.along(t) - whole.road.along(t))).toBeLessThan(2);
+  });
+});
