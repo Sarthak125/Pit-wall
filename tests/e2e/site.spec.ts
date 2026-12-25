@@ -1400,7 +1400,10 @@ test('the pulled-apart 3D car names its parts, and tapping a name picks the part
   await expect(wing).toBeVisible({ timeout: 40_000 }); // drawing is slow on a machine without a graphics card
   // Names never cover each other or the view buttons, or leave the picture.
   for (const view of ['Rear', 'Front']) {
+    // Until the car is drawn from the new side, the names still stand where they were.
+    const before = await wing.getAttribute('style');
     await page.getByRole('button', { name: view, exact: true }).click();
+    await expect(wing).not.toHaveAttribute('style', before!, { timeout: 40_000 });
     await expect.poll(() => page.locator('.car3d-names').evaluate((layer) => {
       const all = [layer, document.querySelector('.car3d-angles')!, ...layer.querySelectorAll('span:not(.off)')].map((e) => e.getBoundingClientRect());
       const [box, ...rest] = all;
@@ -1557,6 +1560,7 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
 });
 
 test('when a real lap cannot load, the 3D car page says so', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('#/car/HAM');
