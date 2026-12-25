@@ -39,6 +39,11 @@ describe('the road of a real lap', () => {
     for (let t = 17; t < 23; t += 0.1) expect(Math.abs((along(t + 0.1) - along(t)) / 0.1 - LAP / 40)).toBeLessThan(4);
   });
 
+  it('does not fold back where an old position comes again', () => {
+    const again = places.map((p, i) => (i === 80 || i === 81 ? { ...places[i - 3], t: p.t } : p));
+    expect(Math.abs(lapRoad(points, again)!.length - LAP)).toBeLessThan(3);
+  });
+
   it('gives no road when positions are missing for a while', () => {
     expect(lapRoad(points, places.filter((p) => p.t < 10 || p.t > 14))).toBeNull();
     expect(lapRoad(points, [])).toBeNull();

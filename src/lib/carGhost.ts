@@ -38,7 +38,7 @@ export function createGhost(parts: Object3D[]) {
     fragmentShader: `uniform vec3 uColour; uniform float uShow; varying vec3 vN; varying vec3 vP;
       void main() {
         float edge = 1.0 - abs(dot(normalize(vN), normalize(vP)));
-        gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.12 + 0.5 * edge * edge), uShow * (0.4 + 0.5 * edge) * (1.0 - smoothstep(140.0, 420.0, -vP.z)));
+        gl_FragColor = vec4(mix(uColour, vec3(1.0), 0.05 + 0.45 * edge * edge), uShow * (0.4 + 0.5 * edge) * (1.0 - smoothstep(140.0, 420.0, -vP.z)));
         #include <colorspace_fragment>
       }`,
   });

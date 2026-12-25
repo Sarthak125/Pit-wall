@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { Race, RaceWithResults } from '../api/jolpica';
 import { findMeeting, meetingSessions, openf1, type CarData, type CarLocation, type Lap, type RaceControlMsg } from '../api/openf1';
@@ -15,14 +15,15 @@ import { geometry } from '../lib/trackGeometry';
 import { ErrorBox } from './States';
 
 /** A driver's fastest lap in qualifying, reading by reading, with where the car was on the track. */
-async function loadLap(race: Race, driver: number, signal: AbortSignal) {
+async function loadLap(race: Race, driver: number, signal: AbortSignal, client: QueryClient) {
   const meeting = await findMeeting([race.date], signal);
   const session = meeting && (await meetingSessions(meeting.meeting_key, signal)).find((s) => s.session_name === 'Qualifying');
   if (!session) return null;
   const who = { session_key: session.session_key, driver_number: driver };
   const [laps, messages] = await Promise.all([
     openf1<Lap>('laps', who, signal),
-    openf1<RaceControlMsg>('race_control', { session_key: session.session_key }, signal),
+    // The same for both cars, so asked once.
+    client.fetchQuery({ queryKey: ['real-lap-messages', session.session_key], staleTime: Infinity, queryFn: () => openf1<RaceControlMsg>('race_control', { session_key: session.session_key }) }),
   ]);
   const lap = fastestLap(lapsThatCount(laps, messages), driver);
   if (!lap) return null;
@@ -48,7 +49,7 @@ const useLap = (race: Race | undefined, driver: string | undefined) => useQuery(
   queryKey: ['real-lap', race?.season, race?.round, driver],
   enabled: !!race && !!driver,
   staleTime: Infinity,
-  queryFn: ({ signal }) => loadLap(race!, Number(driver), signal),
+  queryFn: ({ signal, client }) => loadLap(race!, Number(driver), signal, client),
 });
 
 /** Pick a race, and the car follows this driver's fastest qualifying lap in it. */

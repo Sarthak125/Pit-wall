@@ -26,7 +26,15 @@ const bell = (x: number, wide: number) => Math.exp(-(x * x) / (2 * wide * wide))
 
 export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
   // OpenF1 counts in tenths of a metre.
-  const at = places.map((p) => ({ t: p.t, p: [p.x / 10, p.y / 10, p.z / 10] })).filter((q, i, all) => !i || Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) > 1);
+  let [kept, way] = [places.length ? [places[0].x / 10, places[0].y / 10] : [], [0, 0]];
+  const at = places.map((p) => ({ t: p.t, p: [p.x / 10, p.y / 10, p.z / 10] })).filter((q, i, all) => {
+    if (!i) return true;
+    const [x, y] = [q.p[0] - kept[0], q.p[1] - kept[1]];
+    // Now and then an old position comes again: going backwards would fold the line.
+    if (Math.hypot(q.p[0] - all[i - 1].p[0], q.p[1] - all[i - 1].p[1]) <= 1 || x * way[0] + y * way[1] < 0) return false;
+    [kept, way] = [q.p, [x, y]];
+    return true;
+  });
   const n = at.length;
   if (n < 50 || points.length < 2 || at.some((q, i) => i && q.t - at[i - 1].t > HOLE_S)) return null;
 
