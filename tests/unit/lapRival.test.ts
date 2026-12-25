@@ -49,4 +49,12 @@ describe('two real laps on one road', () => {
     const holed = lapRoad(whole.points.filter((p) => p.t < 10 || p.t > 30), whole.places)!;
     for (let t = 8; t < 32; t += 0.5) expect(Math.abs(holed.along(t) - whole.road.along(t))).toBeLessThan(2);
   });
+
+  it('finds no gap in a slow corner because a lap start is a second off', () => {
+    // The same lap twice, down to 34 km/h half way; the second one's readings began a second late.
+    const turn = (t: number) => t / 40 + (0.8 * Math.sin((2 * Math.PI * t) / 40)) / (2 * Math.PI);
+    const { gap, clock } = lapRival(lap(40, 300, turn), lap(40, 300, (t) => turn(t + 1)));
+    for (let t = 1; t < 39; t += 0.5) expect(Math.abs(gap(t))).toBeLessThan(0.1);
+    expect(clock(20)).toBeCloseTo(19, 1);
+  });
 });

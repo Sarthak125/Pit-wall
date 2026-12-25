@@ -6,7 +6,7 @@ import type { CarScene } from '../lib/carScene';
 import { fmtLap } from '../lib/format';
 import { lapHands } from '../lib/lapHands';
 import { lapRival } from '../lib/lapRival';
-import { lapPlaces, lapRoad } from '../lib/lapRoad';
+import { cornerTimes, lapPlaces, lapRoad } from '../lib/lapRoad';
 import { lapsThatCount } from '../lib/raceControl';
 import { getLayout } from '../lib/sectorLines';
 import { fastestLap, lapMarks, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
@@ -79,7 +79,7 @@ export function RealLap({ races, number, name, ...rest }: { car: CarScene; races
           </select>
         </label>
       </div>
-      {lap.data && <LapPlayer key={race.round} lap={lap.data} track={race.raceName} rival={rival} {...rest} />}
+      {lap.data && <LapPlayer key={race.round} lap={lap.data} name={name} track={race.raceName} rival={rival} {...rest} />}
       {other && second.error && <ErrorBox error={second.error} what={`${other.Driver.familyName}'s lap`} />}
       {lap.error && <ErrorBox error={lap.error} what="this lap" />}
       <div className="car3d-text" role="status">
@@ -97,8 +97,69 @@ function versus(name: string, theirs: number, mine: number) {
 
 interface Against { lap: LoadedLap; name: string; colour: string }
 
+/** Below this many seconds from top to bottom the line would show faults in the readings as if they were gains. */
+const LEAST_SCALE = 0.5;
+/** Smaller gaps can come from the readings, so nobody is called ahead on them. */
+const SURE = 0.2;
+
+/** The gap over the whole lap, on the slider's time scale: above zero the driver of the lap is ahead. */
+function GapLine({ lap, gapAt, t, corners, name, rival, onPick }: { lap: LoadedLap; gapAt: (t: number) => number | null; t: number; corners: { number: number; t: number }[]; name: string; rival: string; onPick: (t: number) => void }) {
+  const { path, zero, most, least } = useMemo(() => {
+    // The sector lines are in it too: the gap is official there.
+    const times = [...Array.from({ length: 301 }, (_, i) => (i / 300) * lap.seconds), ...lap.marks].sort((a, b) => a - b);
+    const gaps = times.map(gapAt);
+    const known = gaps.filter((g) => g != null);
+    const [most, least] = [Math.max(0, ...known), Math.min(0, ...known)];
+    const spare = Math.max(0, LEAST_SCALE - (most - least)) / 2;
+    const [high, low] = [most + spare, least - spare];
+    const y = (g: number) => ((high - g) / (high - low)) * 100;
+    return {
+      path: times.map((s, i) => { const g = gaps[i]; return g == null ? '' : `${i && gaps[i - 1] != null ? 'L' : 'M'}${((s / lap.seconds) * 100).toFixed(2)} ${y(g).toFixed(2)}`; }).join(''),
+      zero: y(0), most, least,
+    };
+  }, [lap, gapAt]);
+  // Numbers that would touch the one before are left out; their lines stay.
+  const shown = corners.reduce<typeof corners>((kept, c) => (kept.length && (c.t - kept.at(-1)!.t) / lap.seconds < 0.055 ? kept : [...kept, c]), []);
+  const at = (s: number) => `${(s / lap.seconds) * 100}%`;
+  return (
+    <div className="car3d-gap">
+      <p>Above the thin line {name} is ahead. Tap to go there.</p>
+      <div className="car3d-gap-plot" onClick={(e) => {
+        const box = e.currentTarget.firstElementChild!.getBoundingClientRect();
+        onPick(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * lap.seconds);
+      }}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`The gap between ${name} and ${rival} over the lap`}>
+          {corners.map((c) => <line key={c.number} x1={(c.t / lap.seconds) * 100} x2={(c.t / lap.seconds) * 100} y1={0} y2={100} stroke="var(--line)" />)}
+          <line x1={0} x2={100} y1={zero} y2={zero} stroke="var(--line-strong)" />
+          <path d={path} fill="none" stroke="var(--text)" strokeWidth={2} />
+        </svg>
+        <i style={{ left: at(t) }} />
+        {most >= SURE && <span className="ahead">{name} ahead, up to {most.toFixed(1)} s</span>}
+        {least <= -SURE && <span className="behind">{rival} ahead, up to {(-least).toFixed(1)} s</span>}
+      </div>
+      <div className="car3d-gap-turns" aria-hidden="true">{shown.map((c) => <span key={c.number} style={{ left: at(c.t) }}>{c.number}</span>)}</div>
+    </div>
+  );
+}
+
+/** Both drivers' official sector times. */
+function Sectors({ names, marks }: { names: string[]; marks: number[][] }) {
+  const [mine, theirs] = marks.map((m) => [1, 2, 3].map((i) => m[i] - m[i - 1]));
+  const cell = (a: number, b: number, i: number) => <td key={i} className={`mono${a.toFixed(3) < b.toFixed(3) ? ' quick' : ''}`}>{a.toFixed(3)}</td>;
+  return (
+    <table className="car3d-sectors">
+      <thead><tr><th scope="col">Sector</th>{[1, 2, 3].map((n) => <th key={n} scope="col">{n}</th>)}</tr></thead>
+      <tbody>
+        <tr><th scope="row">{names[0]}</th>{mine.map((v, i) => cell(v, theirs[i], i))}</tr>
+        <tr><th scope="row">{names[1]}</th>{theirs.map((v, i) => cell(v, mine[i], i))}</tr>
+        <tr><th scope="row">Difference</th>{mine.map((v, i) => <td key={i} className="mono">{(theirs[i] - v > 0 ? '+' : '') + (theirs[i] - v).toFixed(3)}</td>)}</tr>
+      </tbody>
+    </table>
+  );
+}
+
 /** Plays a lap at its real speed: its readings on the steering wheel and in numbers, and where the car is on the track. */
-function LapPlayer({ car, lap, track, colour, inside, rival }: { car: CarScene; lap: LoadedLap; track: string; colour: string; inside: boolean; rival: Against | null }) {
+function LapPlayer({ car, lap, name, track, colour, inside, rival }: { car: CarScene; lap: LoadedLap; name: string; track: string; colour: string; inside: boolean; rival: Against | null }) {
   const [t, setT] = useState(0);
   // It starts by itself, unless the visitor asked for less movement.
   const [playing, setPlaying] = useState(() => !matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -137,9 +198,15 @@ function LapPlayer({ car, lap, track, colour, inside, rival }: { car: CarScene; 
   const ghost = race ? rival!.colour : null;
   useEffect(() => { car.rival(ghost); return () => car.rival(null); }, [car, ghost]);
   useEffect(() => { if (lap.road) car.drive(lap.road.along(t), race?.at(t)); }, [car, lap, t, race, ghost]);
-  const then = theirs && t <= theirs.seconds ? readingAt(theirs.points, t) : null;
-  // Without readings of both cars nobody knows the gap, except at the finish.
-  const gap = race && (over || (now && (then || t > theirs!.seconds))) ? race.gap(t) : null;
+  const then = race && t <= theirs!.seconds ? readingAt(theirs!.points, race.clock(t)) : null;
+  const gapAt = useMemo(() => race && ((s: number) => {
+    // Without readings of both cars nobody knows the gap, except at the finish.
+    if (s < lap.seconds && !(readingAt(lap.points, s) && (s > theirs!.seconds || readingAt(theirs!.points, race.clock(s))))) return null;
+    return race.gap(s);
+  }), [race, lap, theirs]);
+  const gap = gapAt?.(t);
+
+  const corners = useMemo(() => (lap.road && lap.layout ? cornerTimes(lap.road, lap.layout.corners, lap.seconds) : []), [lap]);
 
   const map = useMemo(() => {
     const geo = lap.layout && lap.where.length > 20 ? geometry(lap.layout) : null;
@@ -171,6 +238,7 @@ function LapPlayer({ car, lap, track, colour, inside, rival }: { car: CarScene; 
           <input type="range" aria-label="Place in the lap" min={0} max={lap.seconds} step="any" value={t} aria-valuetext={`${Math.round(t)} of ${Math.round(lap.seconds)} seconds`} style={{ '--at': `${(t / lap.seconds) * 100}%` } as CSSProperties} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} />
         </div>
       </div>
+      {gapAt && <GapLine lap={lap} gapAt={gapAt} t={t} corners={corners} name={name} rival={rival!.name} onPick={setT} />}
       <div className="car3d-data" role="group" aria-label="The car now">
         <div><span>Speed</span><b className="mono">{figure(speed)}<small> km/h</small></b></div>
         <div><span>Gear</span><b className="mono">{figure(now?.gear)}</b></div>
@@ -187,9 +255,16 @@ function LapPlayer({ car, lap, track, colour, inside, rival }: { car: CarScene; 
         <span>Throttle</span><div className="meter"><div style={{ width: `${now?.throttle ?? 0}%`, background: 'var(--green)' }} /></div>
         <span>Brake</span><div className="meter"><div style={{ width: now?.brake ? '100%' : 0, background: 'var(--down)' }} /></div>
       </div>
+      {theirs && lap.marks.length === 4 && theirs.marks.length === 4 && <Sectors names={[name, rival!.name]} marks={[lap.marks, theirs.marks]} />}
       {map && spot && (
         <svg viewBox={map.viewBox} className="tmap-svg static car3d-map" role="img" aria-label={`Where the car is on the track of the ${track}`}>
           <path d={map.path} className="tmap-edge" style={{ strokeWidth: map.size / 45 }} />
+          {map.corners.map((c) => (
+            <g key={c.number} className="tmap-corner">
+              <circle cx={c.x} cy={c.y} r={map.size / 36} />
+              <text x={c.x} y={c.y} style={{ fontSize: map.size / 28 }}>{c.number}</text>
+            </g>
+          ))}
           {rivalSpot && <circle cx={rivalSpot.x} cy={rivalSpot.y} r={map.size / 42} fill={rival!.colour} stroke="#0b0b0d" strokeWidth={map.size / 160} />}
           <circle cx={spot.x} cy={spot.y} r={map.size / 34} fill={colour} stroke="#fff" strokeWidth={map.size / 160} />
         </svg>

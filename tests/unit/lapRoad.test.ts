@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lapRoad } from '../../src/lib/lapRoad';
+import { cornerTimes, lapRoad } from '../../src/lib/lapRoad';
 import type { TracePoint } from '../../src/lib/telemetry';
 
 // A round track, 200 m from the middle, driven at a steady speed in 40 s. Positions four times a second, read a little early or late.
@@ -66,5 +66,14 @@ describe('the road of a real lap', () => {
   it('gives no road when positions are missing for a while', () => {
     expect(lapRoad(points, places.filter((p) => p.t < 10 || p.t > 14))).toBeNull();
     expect(lapRoad(points, [])).toBeNull();
+  });
+
+  it('knows when the lap passes each corner', () => {
+    // The last one is just before the finish line.
+    const turns = [0.25, 0.5, 0.99];
+    const corners = turns.map((turn, i) => ({ number: i + 1, trackPosition: { x: 2000 * Math.cos(2 * Math.PI * turn), y: 2000 * Math.sin(2 * Math.PI * turn) } }));
+    const times = cornerTimes(lapRoad(points, places)!, corners, 40);
+    expect(times.map((c) => c.number)).toEqual([1, 2, 3]);
+    times.forEach((c, i) => expect(Math.abs(c.t - turns[i] * 40)).toBeLessThan(0.2));
   });
 });

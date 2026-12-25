@@ -1520,7 +1520,7 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   const errors = await setUp(page);
   await page.emulateMedia({ reducedMotion: 'reduce' }); // so the lap waits at its start
   // Made-up readings: once around a circle at a steady speed, in 4th gear and from half way in 5th. The quicker lap was deleted.
-  const lap = (n: number, start: string, seconds: number) => ({ session_key: 11416, driver_number: 44, lap_number: n, date_start: start, lap_duration: seconds, is_pit_out_lap: false });
+  const lap = (n: number, start: string, seconds: number) => ({ session_key: 11416, driver_number: 44, lap_number: n, date_start: start, lap_duration: seconds, duration_sector_1: seconds * 0.25, duration_sector_2: seconds * 0.5, duration_sector_3: seconds * 0.25, is_pit_out_lap: false });
   const [kept, deleted] = [lap(17, '2026-11-21T04:41:53.469000+00:00', 95.656), lap(15, '2026-11-21T04:38:27.352000+00:00', 95.253)];
   // The rival, one second slower and 20 minutes later.
   const rival = { ...lap(9, '2026-11-21T05:01:00.000000+00:00', 96.656), driver_number: 63 };
@@ -1528,10 +1528,12 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   const answer = (path: string, rows: (url: URL) => unknown[]) => page.route((u) => u.hostname === 'api.openf1.org' && u.pathname === `/v1/${path}` && u.searchParams.get('session_key') === '11416', (r) => r.fulfill({ json: rows(new URL(r.request().url())) }));
   const readings = (of: (turn: number) => object) => (url: URL) => {
     asked.push(/date>([^&]+)/.exec(decodeURIComponent(url.search))![1]);
-    const { driver_number, date_start, lap_duration } = url.searchParams.get('driver_number') === '63' ? rival : kept;
+    const { driver_number, date_start, lap_duration } = url.searchParams.get('driver_number') === '44' ? kept : rival;
     return Array.from({ length: 382 }, (_, i) => ({ date: new Date(Date.parse(date_start) + i * 250 + 100).toISOString(), driver_number, ...of((i * 0.25 + 0.1) / lap_duration) }));
   };
-  await answer('laps', (url) => (url.searchParams.get('driver_number') === '63' ? [rival] : [deleted, kept]));
+  await answer('laps', (url) => ({ 44: [deleted, kept], 63: [rival] })[url.searchParams.get('driver_number')!]
+    // Anyone else: the same lap, without sector times.
+    ?? [{ ...rival, driver_number: Number(url.searchParams.get('driver_number')), duration_sector_1: null }]);
   await answer('race_control', () => [{ date: '2026-11-21T04:41:00', category: 'Other', message: 'CAR 44 (HAM) TIME 1:35.253 DELETED - TRACK LIMITS AT TURN 1 LAP 15 20:40:02' }]);
   await answer('car_data', readings((turn) => ({ speed: 236, rpm: 11000, n_gear: turn < 0.5 ? 4 : 5, throttle: 100, brake: 0 })));
   await answer('location', readings((turn) => ({ x: 10_000 * Math.cos(2 * Math.PI * turn), y: -10_000 * Math.sin(2 * Math.PI * turn), z: 0 })));
@@ -1560,8 +1562,21 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   await place.fill('47.8');
   await expect(against).toContainText(/Russell0\.(49|50|51) s behind/);
   await expect(against).toContainText('Speed236 km/h');
+  // The gap over the whole lap: tapping a place on it moves the car there.
+  await expect(page.locator('.car3d-gap')).toContainText('Above the thin line Hamilton is ahead');
+  const line = page.locator('.car3d-gap-plot');
+  await expect(line).toContainText('Hamilton ahead, up to 1.0 s');
+  const box = (await line.boundingBox())!;
+  await line.click({ position: { x: box.width / 4, y: 30 } });
+  await expect.poll(async () => Number(await place.inputValue())).toBeCloseTo(95.656 / 4, 0);
+  await expect(page.getByRole('table')).toContainText('Difference+0.250+0.500+0.250');
   await place.press('End');
   await expect(against).toContainText('Russell1.000 s behind');
+  await choice.selectOption('Lando Norris');
+  await expect(against).toContainText('Norris1.000 s behind', { timeout: 40_000 });
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await choice.selectOption('George Russell');
+  await expect(page.getByRole('table')).toBeVisible();
   const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await noSidewaysScroll(page);

@@ -135,3 +135,16 @@ export function lapRoad(points: TracePoint[], places: Place[]): Road | null {
   };
   return { line, along, length: line.reduce((sum, p, i) => sum + Math.hypot(...p.map((v, j) => v - line[(i + 1) % count][j])), 0) };
 }
+
+/** When a lap passes each corner, in seconds. */
+export function cornerTimes(road: Road, corners: { number: number; trackPosition: { x: number; y: number } }[], seconds: number) {
+  const times = Array.from({ length: Math.ceil(seconds * 20) }, (_, i) => i / 20);
+  const metres = times.map(road.along);
+  return corners.flatMap(({ number, trackPosition: p }) => {
+    const away = road.line.map(([x, y]) => Math.hypot(x * 10 - p.x, y * 10 - p.y));
+    const place = (away.indexOf(Math.min(...away)) / road.line.length) * road.length;
+    // The road joins up, so a place just before the start is at the end of the lap.
+    const i = metres.findIndex((m) => m >= place + Math.ceil((metres[0] - place) / road.length) * road.length);
+    return i < 0 ? [] : [{ number, t: times[i] }];
+  });
+}

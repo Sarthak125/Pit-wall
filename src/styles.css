@@ -1567,7 +1567,23 @@ html { zoom: 1.1; }
 .car3d-play { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; }
 .car3d-play .btn { padding: 0; }
 .car3d-pedals { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 8px 10px; color: var(--muted); font-size: 12px; }
-.car3d-map { max-height: 210px; }
+/* In line with the slider, whose thumb is 20px wide, so its middle starts 10px in. */
+.car3d-gap { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 24px; margin-top: -6px; padding-right: 10px; }
+.car3d-gap p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.car3d-gap-plot { position: relative; height: 84px; cursor: pointer; }
+.car3d-gap svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.car3d-gap svg > * { vector-effect: non-scaling-stroke; }
+.car3d-gap i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); }
+.car3d-gap-plot span { position: absolute; left: 0; color: var(--muted); font-size: 11px; text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 3px var(--card); pointer-events: none; }
+.car3d-gap .ahead { top: 0; }
+.car3d-gap .behind { bottom: 0; }
+.car3d-gap-turns { grid-column: 2; position: relative; height: 16px; color: var(--muted); font-size: 10px; }
+.car3d-gap-turns span { position: absolute; top: 2px; transform: translateX(-50%); }
+.car3d-sectors { width: 100%; border-collapse: collapse; font-size: 13px; }
+.car3d-sectors :is(th, td) { padding: 5px 0; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 400; text-align: right; }
+.car3d-sectors th:first-child { text-align: left; }
+.car3d-sectors .quick { color: var(--text); font-weight: 700; }
+.car3d-map { max-height: 240px; }
 .windy .car3d-stage { background: radial-gradient(ellipse at 50% 60%, #262a33, #0f1215 75%); }
 .windy .car3d-angles { background: var(--inset); }
 .car3d-legend { position: absolute; right: 12px; bottom: 12px; left: 12px; justify-content: center; gap: 4px 14px; margin: 0; color: #c9ced6; pointer-events: none; }
