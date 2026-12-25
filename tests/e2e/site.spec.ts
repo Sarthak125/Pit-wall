@@ -1512,6 +1512,63 @@ test('the air flow on the 3D car follows the speed, and says what it does at eac
   expect(errors).toEqual([]);
 });
 
+test('the 3D car follows a real qualifying lap, and not one that was deleted', async ({ page }) => {
+  test.slow(); // each picture of the car takes seconds without a graphics card
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // so the lap waits at its start
+  // Made-up readings: once around a circle at a steady speed, in 4th gear and from half way in 5th. The quicker lap was deleted.
+  const lap = (n: number, start: string, seconds: number) => ({ session_key: 11416, driver_number: 44, lap_number: n, date_start: start, lap_duration: seconds, is_pit_out_lap: false });
+  const [kept, deleted] = [lap(17, '2026-11-21T04:41:53.469000+00:00', 95.656), lap(15, '2026-11-21T04:38:27.352000+00:00', 95.253)];
+  const at = Date.parse(kept.date_start);
+  const asked: string[] = [];
+  const answer = (path: string, rows: (url: URL) => unknown[]) => page.route((u) => u.hostname === 'api.openf1.org' && u.pathname === `/v1/${path}` && u.searchParams.get('session_key') === '11416', (r) => r.fulfill({ json: rows(new URL(r.request().url())) }));
+  const readings = (of: (turn: number) => object) => (url: URL) => {
+    asked.push(/date>([^&]+)/.exec(decodeURIComponent(url.search))![1]);
+    return Array.from({ length: 382 }, (_, i) => ({ date: new Date(at + i * 250 + 100).toISOString(), driver_number: 44, ...of((i * 0.25 + 0.1) / kept.lap_duration) }));
+  };
+  await answer('laps', () => [deleted, kept]);
+  await answer('race_control', () => [{ date: '2026-11-21T04:41:00', category: 'Other', message: 'CAR 44 (HAM) TIME 1:35.253 DELETED - TRACK LIMITS AT TURN 1 LAP 15 20:40:02' }]);
+  await answer('car_data', readings((turn) => ({ speed: 236, rpm: 11000, n_gear: turn < 0.5 ? 4 : 5, throttle: 100, brake: 0 })));
+  await answer('location', readings((turn) => ({ x: 10_000 * Math.cos(2 * Math.PI * turn), y: -10_000 * Math.sin(2 * Math.PI * turn), z: 0 })));
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
+  await page.getByRole('button', { name: 'Real lap' }).click({ timeout: 80_000 });
+  await expect(page.locator('.car3d-side')).toContainText("Hamilton's fastest lap in qualifying for the Las Vegas Grand Prix", { timeout: 40_000 });
+  await expect(page.locator('.car3d-play')).toContainText('1:35.656');
+  expect(new Set(asked)).toEqual(new Set(['2026-11-21T04:41:53.469Z']));
+  const [place, numbers] = [page.getByRole('slider', { name: 'Place in the lap' }), page.locator('.car3d-data')];
+  await place.fill('10.5');
+  for (const number of ['Speed236 km/h', 'Gear4', 'Revs11,000']) await expect(numbers).toContainText(number);
+  await place.fill('60.5');
+  await expect(numbers).toContainText('Gear5');
+  // From outside there is air to see, from the seat there is not.
+  await expect(page.getByText('Smooth air')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Side', exact: true }).click();
+  await expect(page.getByText('Smooth air')).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.car3d-note')).toContainText('not measured');
+  const axe = await new AxeBuilder({ page }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  expect(axe.violations.map((v) => v.id)).toEqual([]);
+  await noSidewaysScroll(page);
+  // Out of the seat again, with the ordinary views back.
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await expect(page.getByRole('button', { name: 'Cockpit' })).toBeVisible();
+  await expect(place).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('when a real lap cannot load, the 3D car page says so', async ({ page }) => {
+  const errors = await setUp(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('#/car/HAM');
+  await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
+  await page.getByRole('button', { name: 'Real lap' }).click({ timeout: 80_000 });
+  // This race's qualifying is not in the recording, so it cannot load.
+  await page.getByRole('combobox', { name: 'Race', exact: true }).selectOption('Mexico City Grand Prix', { timeout: 40_000 });
+  await expect(page.locator('.car3d-side')).toContainText('Could not load this lap', { timeout: 40_000 });
+  await expect(page.getByRole('slider', { name: 'Place in the lap' })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('the 3D car can drive in the real air of a race', async ({ page }) => {
   test.slow(); // each picture of the car takes seconds without a graphics card
   const errors = await setUp(page);

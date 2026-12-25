@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { Race } from '../api/jolpica';
-import { findMeeting, meetingSessions, openf1, type Lap, type OF1Driver, type Pit, type Stint } from '../api/openf1';
+import { findMeeting, meetingSessions, openf1, type Lap, type OF1Driver, type Pit, type RaceControlMsg, type Stint } from '../api/openf1';
 import { useFavourite } from '../hooks/useFavourite';
 import { fmtLap } from '../lib/format';
 import { driverLaps, paceGap, representative, timeRange, type LapPoint } from '../lib/lapCompare';
+import { lapsThatCount } from '../lib/raceControl';
 import { teamColour, tyre } from '../lib/teams';
 import { SpeedTrace } from './SpeedTrace';
 
@@ -39,13 +40,14 @@ export function LapCompare({ race, now }: { race: Race; now: number }) {
     enabled: !!sk,
     staleTime: session && Date.parse(session.date_end) + 30 * 60_000 < now ? Infinity : 60_000,
     queryFn: async ({ signal }) => {
-      const [laps, stints, pits, drivers] = await Promise.all([
+      const [laps, stints, pits, drivers, messages] = await Promise.all([
         openf1<Lap>('laps', { session_key: sk! }, signal),
         openf1<Stint>('stints', { session_key: sk! }, signal),
         openf1<Pit>('pit', { session_key: sk! }, signal),
         openf1<OF1Driver>('drivers', { session_key: sk! }, signal),
+        openf1<RaceControlMsg>('race_control', { session_key: sk! }, signal),
       ]);
-      return { laps, stints, pits, drivers };
+      return { laps, counting: lapsThatCount(laps, messages), stints, pits, drivers };
     },
   });
 
@@ -54,7 +56,8 @@ export function LapCompare({ race, now }: { race: Race; now: number }) {
     const d = data.data;
     if (!d) return [];
     const best = new Map<number, number>();
-    for (const l of d.laps) if (l.lap_duration && !l.is_pit_out_lap) best.set(l.driver_number, Math.min(best.get(l.driver_number) ?? Infinity, l.lap_duration));
+    // A driver with only deleted times stays in the list, at its end.
+    for (const l of d.laps) if (l.lap_duration && !l.is_pit_out_lap) best.set(l.driver_number, Math.min(best.get(l.driver_number) ?? Infinity, l.lap_duration + (d.counting.includes(l) ? 0 : 1000)));
     // Race order from the lap data itself: most laps first, then the first to finish their last lap.
     const last = new Map<number, { lap: number; end: number }>();
     for (const l of d.laps) {
@@ -110,7 +113,7 @@ export function LapCompare({ race, now }: { race: Race; now: number }) {
           {view === 'laps' ? (
             <LapChart race={/^(Race|Sprint)$/.test(session?.session_name ?? '')} data={data.data} a={drivers.find((d) => d.driver_number === a)!} b={drivers.find((d) => d.driver_number === b)!} />
           ) : (
-            <SpeedTrace session={session!} laps={data.data.laps} a={drivers.find((d) => d.driver_number === a)!} b={drivers.find((d) => d.driver_number === b)!} colours={traceColours(drivers.find((d) => d.driver_number === a)!, drivers.find((d) => d.driver_number === b)!)} />
+            <SpeedTrace session={session!} laps={data.data.counting} a={drivers.find((d) => d.driver_number === a)!} b={drivers.find((d) => d.driver_number === b)!} colours={traceColours(drivers.find((d) => d.driver_number === a)!, drivers.find((d) => d.driver_number === b)!)} />
           )}
         </>
       )}
@@ -131,7 +134,7 @@ function DriverSelect({ label, value, drivers, onChange }: { label: string; valu
   );
 }
 
-function LapChart({ data, a, b, race }: { data: { laps: Lap[]; stints: Stint[]; pits: Pit[] }; a: OF1Driver; b: OF1Driver; race: boolean }) {
+function LapChart({ data, a, b, race }: { data: { laps: Lap[]; counting: Lap[]; stints: Stint[]; pits: Pit[] }; a: OF1Driver; b: OF1Driver; race: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
   // Drawn at the width it is shown at, so the axis text stays readable on a phone.
@@ -179,7 +182,7 @@ function LapChart({ data, a, b, race }: { data: { laps: Lap[]; stints: Stint[]; 
     setHover(Math.max(1, Math.min(lastLap, Math.round(1 + ((vx - L) / (W - L - R)) * (lastLap - 1)))));
   };
   const at = (i: number, lap: number) => series[i].find((p) => p.lap === lap);
-  const best = series.map((s) => Math.min(...s.filter(representative).map((p) => p.time!)));
+  const best = series.map((s, i) => Math.min(...s.filter((p) => representative(p) && data.counting.some((l) => l.driver_number === who[i].driver_number && l.lap_number === p.lap)).map((p) => p.time!)));
 
   return (
     <div>
@@ -280,7 +283,7 @@ function LapChart({ data, a, b, race }: { data: { laps: Lap[]; stints: Stint[]; 
         </div>
       )}
       <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        {race ? '' : 'In practice and qualifying, drivers do different programmes, so the same lap number is not a like-for-like comparison. '}Lap times from OpenF1. {who[1].name_acronym}'s line is dashed. Laps into and out of the pits are left out of the lines and the average. Lower is faster. Laps much slower than usual pace (safety car, cool-down laps) sit at the top edge. The letter and number in the tooltip are the tyre and how many laps old it was. In the table, Gap is {b.name_acronym}'s lap minus {a.name_acronym}'s.
+        {race ? '' : 'In practice and qualifying, drivers do different programmes, so the same lap number is not a like-for-like comparison. '}Lap times from OpenF1. Best laps leave out times that race control deleted, for example for track limits. {who[1].name_acronym}'s line is dashed. Laps into and out of the pits are left out of the lines and the average. Lower is faster. Laps much slower than usual pace (safety car, cool-down laps) sit at the top edge. The letter and number in the tooltip are the tyre and how many laps old it was. In the table, Gap is {b.name_acronym}'s lap minus {a.name_acronym}'s.
       </p>
     </div>
   );

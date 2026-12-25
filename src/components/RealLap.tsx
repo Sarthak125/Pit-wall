@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import type { Race } from '../api/jolpica';
-import { findMeeting, meetingSessions, openf1, type CarData, type CarLocation, type Lap } from '../api/openf1';
+import { findMeeting, meetingSessions, openf1, type CarData, type CarLocation, type Lap, type RaceControlMsg } from '../api/openf1';
 import type { CarScene } from '../lib/carScene';
 import { fmtLap } from '../lib/format';
 import { lapHands } from '../lib/lapHands';
 import { lapRoad } from '../lib/lapRoad';
+import { lapsThatCount } from '../lib/raceControl';
 import { getLayout } from '../lib/sectorLines';
 import { fastestLap, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
 import { geometry } from '../lib/trackGeometry';
@@ -17,7 +18,11 @@ async function loadLap(race: Race, driver: number, signal: AbortSignal) {
   const session = meeting && (await meetingSessions(meeting.meeting_key, signal)).find((s) => s.session_name === 'Qualifying');
   if (!session) return null;
   const who = { session_key: session.session_key, driver_number: driver };
-  const lap = fastestLap(await openf1<Lap>('laps', who, signal), driver);
+  const [laps, messages] = await Promise.all([
+    openf1<Lap>('laps', who, signal),
+    openf1<RaceControlMsg>('race_control', { session_key: session.session_key }, signal),
+  ]);
+  const lap = fastestLap(lapsThatCount(laps, messages), driver);
   if (!lap) return null;
   const start = Date.parse(lap.date_start!);
   // The lap can do without the map.

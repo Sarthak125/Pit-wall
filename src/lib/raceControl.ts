@@ -3,7 +3,8 @@
  * plus a category and flag; penalties, investigations and "noted" incidents
  * are only told apart by the stewards' standard wording, which this parses.
  */
-import type { RaceControlMsg } from '../api/openf1';
+import type { Lap, RaceControlMsg } from '../api/openf1';
+import { fmtLap } from './format';
 
 export type MsgKind = 'penalty' | 'investigation' | 'noted' | 'nfa' | 'limits' | 'flag' | 'safetycar' | 'other';
 
@@ -138,6 +139,18 @@ export function summariseTrackLimits(msgs: ClassifiedMsg[]): LimitsSummary[] {
     }
   }
   return [...map.values()].sort((a, b) => b.deleted - a.deleted);
+}
+
+/** The laps that count: without those whose time race control deleted (track limits, yellow flags) and did not give back. */
+export function lapsThatCount(laps: Lap[], msgs: RaceControlMsg[]): Lap[] {
+  const deleted = new Set<string>();
+  for (const m of [...msgs].sort((a, b) => a.date.localeCompare(b.date))) {
+    // A deleted lap without a time in the message had none, for example on the way into the pits.
+    const found = /TIME ([\d:.]+) (DELETED|WILL BE REINSTATED)/.exec(m.message.toUpperCase());
+    if (!found) continue;
+    for (const car of carsIn(m)) deleted[found[2] === 'DELETED' ? 'add' : 'delete'](`${car} ${found[1]}`);
+  }
+  return laps.filter((l) => !deleted.has(`${l.driver_number} ${fmtLap(l.lap_duration)}`));
 }
 
 /** Investigations with no later decision message for the same cars. */
