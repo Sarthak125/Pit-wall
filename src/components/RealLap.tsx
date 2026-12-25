@@ -200,8 +200,8 @@ function LapPlayer({ car, lap, name, track, colour, inside, rival }: { car: CarS
   useEffect(() => { if (lap.road) car.drive(lap.road.along(t), race?.at(t)); }, [car, lap, t, race, ghost]);
   const then = race && t <= theirs!.seconds ? readingAt(theirs!.points, race.clock(t)) : null;
   const gapAt = useMemo(() => race && ((s: number) => {
-    // Without readings of both cars nobody knows the gap, except at the finish.
-    if (s < lap.seconds && !(readingAt(lap.points, s) && (s > theirs!.seconds || readingAt(theirs!.points, race.clock(s))))) return null;
+    // In a hole in the readings of either car nobody knows the gap. Before the rival's first and after its last it follows from the official times.
+    if (s < lap.seconds && !(readingAt(lap.points, s) && (race.clock(s) < 0 || race.clock(s) > theirs!.seconds || readingAt(theirs!.points, race.clock(s))))) return null;
     return race.gap(s);
   }), [race, lap, theirs]);
   const gap = gapAt?.(t);

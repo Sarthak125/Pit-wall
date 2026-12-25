@@ -113,10 +113,14 @@ export function fillHoles(points: TracePoint[], along: (t: number) => number): T
 
 /** What the car was doing `t` seconds into its lap, or null in a hole in the readings. */
 export function readingAt(points: TracePoint[], t: number): Omit<TracePoint, 'd'> | null {
+  // The first and the last reading count for half a second around them.
+  const near = Math.min(points[points.length - 1].t, Math.max(points[0].t, t));
+  if (Math.abs(near - t) > 0.5) return null;
+  t = near;
   const i = points.findIndex((p) => p.t >= t);
   const b = points[i];
   const a = points[i - 1] ?? b;
-  if (!b || b.t - a.t > HOLE_S) return null;
+  if (b.t - a.t > HOLE_S) return null;
   const f = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
   const mix = (k: 'speed' | 'throttle' | 'rpm') => a[k] + (b[k] - a[k]) * f;
   // The gear, the brake (only on or off) and the revs of a gear change in one go, so those stay as last read.

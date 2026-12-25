@@ -28,7 +28,7 @@ Changes go live as soon as they are deployed and are listed under **Unreleased**
 
 - Lap time comparison, "Fastest laps: speed and gap": the gap was wrong by several seconds when OpenF1 had no speeds for part of a lap. It now follows the car's measured positions there, the speed lines stop instead of guessing, and the gap matches the official times at the sector lines too.
 - 3D car, real lap: where OpenF1 has no speeds for a while, the car follows its measured positions, and positions that step backwards or stand still no longer hold it up.
-- 3D car, real lap: the rival could show up to about two seconds ahead or behind in slow corners when OpenF1's start of a lap was a second off, for example Norris at Abu Dhabi. The official times now set the clocks of both laps right.
+- 3D car, real lap: the rival could show up to about two seconds ahead or behind in slow corners when OpenF1's start of a lap was a second off, for example Norris at Abu Dhabi. The official times now line up the clocks of the two laps.
 - Lap time comparison: a lap whose time was deleted, for example for track limits, no longer counts as a driver's best or fastest lap.
 - iPhone and Safari: the dropdowns (season, team, driver, sorting, settings) are as tall as the buttons beside them. Safari drew them at about half that height, which made them hard to tap.
 - Phones held sideways: the page keeps clear of the camera cut-out, which covered its left edge.

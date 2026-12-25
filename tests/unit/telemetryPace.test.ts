@@ -73,6 +73,9 @@ describe('lap telemetry', () => {
     expect([readingAt(points, 39.9)!.gear, readingAt(points, 41)!.gear]).toEqual([7, 8]);
     expect(readingAt(points, 0)).toMatchObject({ gear: 7 });
     expect(readingAt(points, 60)).toMatchObject({ gear: 8 });
+    // A lap's clock can be off: a little past its ends the reading there still counts, a second past them it would be made up.
+    expect(readingAt(points, 60.4)).toMatchObject({ gear: 8 });
+    expect([readingAt(points, 61), readingAt(points, -1)]).toEqual([null, null]);
   });
 });
 
