@@ -1561,6 +1561,9 @@ html { zoom: 1.1; }
 .car3d-data b { font-size: 18px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 .car3d-data small { color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: -0.3px; }
 /* The air and the arrows are light, so their picture stays dark in the light theme too. */
+.car3d-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.car3d-picks label { display: grid; gap: 6px; }
+.car3d-picks .select { width: 100%; min-height: 44px; text-overflow: ellipsis; }
 .car3d-play { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 14px; }
 .car3d-play .btn { padding: 0; }
 .car3d-pedals { display: grid; grid-template-columns: 68px minmax(0, 1fr); align-items: center; gap: 8px 10px; color: var(--muted); font-size: 12px; }

@@ -64,27 +64,27 @@ export function RealLap({ races, number, name, ...rest }: { car: CarScene; races
   if (!race) return <div className="car3d-text"><p>There is no lap to show for this season. Car readings start in 2023.</p></div>;
   return (
     <>
-      {lap.data && <LapPlayer key={race.round} lap={lap.data} track={race.raceName} rival={rival} {...rest} />}
-      <label className="car3d-row">
-        <span className="kicker">Race</span>
-        <select className="select" aria-label="Race" value={race.round} onChange={(e) => setRound(e.target.value)}>
-          {races.map((r) => <option key={r.round} value={r.round}>{r.raceName}</option>)}
-        </select>
-      </label>
-      {lap.data?.road && (
-        <label className="car3d-row">
+      <div className="car3d-picks">
+        <label>
+          <span className="kicker">Race</span>
+          <select className="select" aria-label="Race" value={race.round} onChange={(e) => setRound(e.target.value)}>
+            {races.map((r) => <option key={r.round} value={r.round}>{r.raceName}</option>)}
+          </select>
+        </label>
+        <label>
           <span className="kicker">Rival</span>
-          <select className="select" aria-label="Rival" value={other ? against : ''} onChange={(e) => setAgainst(e.target.value)}>
-            <option value="">Nobody</option>
+          <select className="select" aria-label="Rival" value={other ? against : ''} disabled={!lap.data?.road} onChange={(e) => setAgainst(e.target.value)}>
+            <option value="">No rival</option>
             {others.map((r) => <option key={r.Driver.driverId} value={r.Driver.driverId}>{r.Driver.givenName} {r.Driver.familyName}</option>)}
           </select>
         </label>
-      )}
+      </div>
+      {lap.data && <LapPlayer key={race.round} lap={lap.data} track={race.raceName} rival={rival} {...rest} />}
       {other && second.error && <ErrorBox error={second.error} what={`${other.Driver.familyName}'s lap`} />}
       {lap.error && <ErrorBox error={lap.error} what="this lap" />}
       <div className="car3d-text" role="status">
         <p>{lap.isLoading ? 'Loading the lap…' : lap.data ? `${name}'s fastest lap in qualifying for the ${race.raceName}.` : !lap.error && `There are no car readings for a timed lap by ${name} in qualifying for the ${race.raceName}.`}</p>
-        {other && lap.data && !second.error && <p>{second.isLoading ? `Loading ${other.Driver.familyName}'s lap…` : rival ? versus(rival.name, rival.lap.seconds, lap.data.seconds) : `${other.Driver.familyName}'s lap can't be shown: OpenF1 has no timed lap for it, or too few readings.`}</p>}
+        {other && lap.data?.road && !second.error && <p>{second.isLoading ? `Loading ${other.Driver.familyName}'s lap…` : rival ? versus(rival.name, rival.lap.seconds, lap.data.seconds) : `${other.Driver.familyName}'s lap can't be shown: OpenF1 has no timed lap for it, or too few readings.`}</p>}
       </div>
     </>
   );
