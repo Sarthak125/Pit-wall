@@ -4,7 +4,7 @@
  */
 import {
   Box3, CanvasTexture, Color, DirectionalLight, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry,
-  PMREMGenerator, Quaternion, Raycaster, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, type Material, type Object3D,
+  PMREMGenerator, Quaternion, Raycaster, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, Vector4, WebGLRenderer, type Material, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -18,6 +18,7 @@ import type { CarPaint } from './carPaint';
 import { CAR_PARTS, partOf, type CarPart } from './carParts';
 import { createRoad } from './carRoad';
 import { addSteer, steerShader, WHEEL } from './carSteer';
+import type { Hands } from './lapHands';
 import { PATTERN_GLSL, PATTERNS } from './carPatterns';
 
 export type CarView = 'front' | 'side' | 'rear' | 'top' | 'cockpit' | 'driver';
@@ -44,6 +45,8 @@ export interface CarScene {
   dash: (d: Dash | null) => void;
   /** The road to drive on (see lib/lapRoad), or null for the studio. */
   road: (line: [number, number, number][] | null) => void;
+  /** What the driver's hands press (see lib/lapHands). */
+  hands: (h: Hands) => void;
   /** How far along the road the car is, in metres. */
   drive: (along: number) => void;
   dispose: () => void;
@@ -65,7 +68,7 @@ const LENS = 30;
 /** The views from inside. Cockpit: from just above the driver's visor to the steering wheel. Driver: from the visor over the wheel to the road. */
 const SEATS: Record<Inside, { from: Vector3; at: Vector3; lens: number }> = {
   cockpit: { from: new Vector3(0.46, 0.93, 0), at: WHEEL, lens: 50 },
-  driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.63, 0), lens: 70 },
+  driver: { from: new Vector3(0.53, 0.815, 0), at: new Vector3(1.5, 0.52, 0), lens: 74 },
 };
 /** How far the camera sees, in metres: in the studio, and on the road. */
 const NEAR_BY = 60;
@@ -142,6 +145,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   // The soft shading stored in the model: how much light reaches each point, with the car in one piece (red) and with each part on its own (green).
   const uAlone = { value: 0 };
   const uSteer = { value: 0 };
+  const uHands = { value: new Vector4() };
   const shade = (material: Material) => {
     const before = material.onBeforeCompile;
     // three.js tells shaders apart by this text, and the step below reads the same for painted and plain parts.
@@ -150,7 +154,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
     material.onBeforeCompile = (shader, r) => {
       before.call(material, shader, r);
       shader.uniforms.uAlone = uAlone;
-      shader.uniforms.uSteer = uSteer;
+      Object.assign(shader.uniforms, { uSteer, uHands });
       shader.vertexShader = steerShader(shader.vertexShader);
       shader.fragmentShader = `uniform float uAlone;\n${shader.fragmentShader
         .replace('#include <color_fragment>', '')
@@ -750,6 +754,11 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       camera.far = line ? FAR_AWAY : NEAR_BY;
       camera.updateProjectionMatrix();
       if (!line) { rolled = steered = 0; place(); }
+      invalidate();
+    },
+    hands(h) {
+      if (uHands.value.toArray().every((v, i) => v === h[i])) return;
+      uHands.value.set(...h);
       invalidate();
     },
     drive(along) {

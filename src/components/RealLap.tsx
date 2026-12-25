@@ -4,6 +4,7 @@ import type { Race } from '../api/jolpica';
 import { findMeeting, meetingSessions, openf1, type CarData, type CarLocation, type Lap } from '../api/openf1';
 import type { CarScene } from '../lib/carScene';
 import { fmtLap } from '../lib/format';
+import { lapHands } from '../lib/lapHands';
 import { lapRoad } from '../lib/lapRoad';
 import { getLayout } from '../lib/sectorLines';
 import { fastestLap, lapTrace, lapWindow, readingAt } from '../lib/telemetry';
@@ -28,7 +29,7 @@ async function loadLap(race: Race, driver: number, signal: AbortSignal) {
   const { points } = lapTrace(rows, start, lap.lap_duration!);
   if (points.length < 20) return null;
   const where = places.filter((p) => p.x || p.y).map((p) => ({ t: (Date.parse(p.date) - start) / 1000, x: p.x, y: p.y, z: p.z })).sort((a, b) => a.t - b.t);
-  return { points, where, layout, road: lapRoad(points, where), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
+  return { points, where, layout, road: lapRoad(points, where), hands: lapHands(points), seconds: lap.lap_duration!, topRevs: Math.max(...points.map((p) => p.rpm)) };
 }
 
 type LoadedLap = NonNullable<Awaited<ReturnType<typeof loadLap>>>;
@@ -92,9 +93,10 @@ function LapPlayer({ car, lap, track, colour, inside }: { car: CarScene; lap: Lo
   }, [car, lap, now, speed, t]);
   // Air can't be seen from the seat. The picture leaves room for the arrows up to 300 km/h.
   useEffect(() => { if (inside) car.air(null); else if (speed != null) car.air(Math.min(300, speed)); }, [car, inside, speed]);
-  useEffect(() => () => { car.dash(null); car.air(null); }, [car]);
+  useEffect(() => () => { car.dash(null); car.air(null); car.hands([0, 0, 0, 0]); }, [car]);
 
   useEffect(() => { car.road(lap.road?.line ?? null); return () => car.road(null); }, [car, lap]);
+  useEffect(() => car.hands(lap.hands(t)), [car, lap, t]);
   useEffect(() => { if (lap.road) car.drive(lap.road.along(t)); }, [car, lap, t]);
 
   const map = useMemo(() => {
