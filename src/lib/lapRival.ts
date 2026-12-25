@@ -11,7 +11,7 @@ export interface Rival {
   at: (t: number) => { along: number; across: number };
   /** Seconds the rival is behind you, `t` seconds into your lap; below 0 it is ahead. */
   gap: (t: number) => number;
-  /** The time in the rival's own readings, `t` seconds into its lap: OpenF1's lap starts can be a second off. */
+  /** The time in the rival's own readings, `t` seconds into its lap: OpenF1's lap starts can be a second off. It stays within them. */
   clock: (t: number) => number;
 }
 
@@ -93,6 +93,6 @@ export function lapRival(mine: TimedRoad, theirs: TimedRoad): Rival {
       const here = reaches(mine.road.along(t));
       return (here > shown.at(-1)! ? last + here - shown.at(-1)! : between(shown, marks, here)) - t;
     },
-    clock,
+    clock: (t) => Math.min(last, Math.max(0, clock(t))),
   };
 }
