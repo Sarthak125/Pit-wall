@@ -1521,6 +1521,8 @@ html { zoom: 1.1; }
 .car3d-stage p { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
 .car3d-angles { position: absolute; top: 12px; left: 12px; background: color-mix(in srgb, var(--inset) 80%, transparent); }
 .car3d-angles button { position: relative; min-height: 34px; padding: 0 12px; }
+/* No bolder than the rest, or the row would change its width with every view. */
+.car3d-angles button[aria-pressed='true'] { font-weight: 500; }
 /* Small to look at, but still 44px to tap. */
 .car3d-angles button::after { content: ''; position: absolute; inset: -7px 0; }
 .car3d-head .link { font: inherit; }

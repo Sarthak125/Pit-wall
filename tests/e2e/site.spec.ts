@@ -1467,7 +1467,8 @@ test('the 3D car comes out of the cockpit the way it went in', async ({ page }) 
   await page.goto('#/car/HAM');
   await expect(page.locator('.car3d-head')).toContainText('#44', { timeout: 80_000 });
   const stage = page.locator('.car3d-stage');
-  const picture = async () => (await stage.screenshot()).toString('base64');
+  // Only the car: the marked button differs from picture to picture.
+  const picture = async () => (await stage.screenshot({ style: '.car3d-angles { visibility: hidden }' })).toString('base64');
   const view = async (name: string) => { await page.getByRole('button', { name, exact: true }).click({ timeout: 80_000 }); await page.mouse.move(0, 0); };
   await view('Front');
   let front = '';
