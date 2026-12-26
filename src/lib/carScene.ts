@@ -122,7 +122,7 @@ function paintFor(object: CarPart, material: string): Shade | undefined {
   if (SHELL[object] < 3 && material === 'white') return 'stripe';
 }
 
-export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void): Promise<CarScene> {
+export async function createCar(host: HTMLElement, onPick: (part: CarPart | null) => void, onView: (v: CarView | null) => void): Promise<CarScene> {
   const [gltf, contact] = await Promise.all([
     new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(carUrl),
     new TextureLoader().loadAsync(shadowUrl),
@@ -479,6 +479,14 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
   }
   limit();
 
+  let told: CarView | null = null;
+  /** Tells the page which view the camera is in or on its way to, or null once a visitor has turned away from it. */
+  function tell() {
+    const way = turnTo ?? (sweep ? VIEWS.front : camera.position.clone().sub(centre).normalize());
+    const v = seated ?? flight?.to ?? (Object.keys(VIEWS) as Outside[]).find((name) => VIEWS[name].distanceTo(way) < 0.1) ?? null;
+    if (v !== told) onView(told = v);
+  }
+
   /** The camera distance at which the car fills the picture, from where the camera is now. */
   let fit = 1;
   /** Keeps the car filling the picture and in the middle of it, from every side, while a visitor's own zoom is kept. */
@@ -620,6 +628,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       rivalCar.uniforms.uShow.value = seated ? Math.min(1, Math.max(0, (metres - gone) / (clear - gone))) : 1;
     }
     renderer.render(scene, camera);
+    tell();
     let busy = moving || !!sweep || !!turnTo || apart !== apartTo || open !== openTo || settling || uShow.value !== showTo || force !== forceTo || (!!speed && onScreen && !calm.matches);
     // The names appear as the car comes apart.
     const named = Math.max(0, (apart - 0.6) / 0.4);
@@ -757,6 +766,7 @@ export async function createCar(host: HTMLElement, onPick: (part: CarPart | null
       turnTo = null;
       if (isFixed(v) || seated || flight) fly(v);
       else turnTo = VIEWS[v];
+      tell();
       invalidate();
     },
     air(kmh, thickness = 1) { speed = kmh; density = thickness; invalidate(); },

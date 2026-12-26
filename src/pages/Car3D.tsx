@@ -116,8 +116,10 @@ export function Car3D() {
   const lap = mode === 'lap';
   // Nothing says when the flaps were open during a real lap, so they stay closed in it.
   const straight = open && movable && !lap;
+  /** The view the camera is in, or null once a visitor has turned away from it. */
+  const [at, setAt] = useState<CarView | null>(null);
   /** During a real lap: riding along to watch the road, or turning around the car to see its air. */
-  const [riding, setRiding] = useState(true);
+  const riding = at === 'driver' || at === 'cockpit' || at === 'chase';
   /** For `pick`, which the car keeps from the first time this page was drawn. */
   const inLap = useRef(false);
   useEffect(() => { inLap.current = lap; }, [lap]);
@@ -145,14 +147,14 @@ export function Car3D() {
     setBehind(null);
     if (to === 'air') show('side'); // the arrows are easiest to compare from there
     if (lap && riding && to === 'car') car?.view('front'); // these views are only for the road
-    if (to === 'lap') { show('driver'); setRiding(true); }
+    if (to === 'lap') show('driver');
   };
 
   useEffect(() => {
     let gone = false;
     let made: CarScene | undefined;
     import('../lib/carScene')
-      .then((m) => (gone ? undefined : m.createCar(host.current!, pick)))
+      .then((m) => (gone ? undefined : m.createCar(host.current!, pick, setAt)))
       .then((c) => {
         if (gone) c?.dispose();
         else if (c) { setCar(made = c); loadedFine(); }
@@ -229,7 +231,7 @@ export function Car3D() {
             )}
           </div>
           <div className="car3d-angles seg" role="group" aria-label="View from">
-            {(lap ? LAP_VIEWS : VIEWS).map(([v, label]) => <button key={v} type="button" disabled={!car} onClick={() => { if (lap) setRiding(v === 'driver' || v === 'cockpit' || v === 'chase'); else if (v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
+            {(lap ? LAP_VIEWS : VIEWS).map(([v, label]) => <button key={v} type="button" aria-pressed={at === v} disabled={!car} onClick={() => { if (!lap && v === 'cockpit') go('car'); car?.view(v); }}>{label}</button>)}
           </div>
           {(air || (lap && !riding)) && (
             <div className="legend car3d-legend">

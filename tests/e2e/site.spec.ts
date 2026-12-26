@@ -1481,8 +1481,18 @@ test('the 3D car comes out of the cockpit the way it went in', async ({ page }) 
   await page.mouse.down();
   for (const to of [-150, -10, -170]) await page.mouse.move(x + to, y, { steps: 3 });
   await page.mouse.up();
+  // The button of the view you are in is marked. Looking around in the cockpit is still the cockpit.
+  const marked = page.getByRole('group', { name: 'View from' }).locator('[aria-pressed="true"]');
+  await expect(marked).toHaveText('Cockpit');
   await view('Front');
   await expect.poll(picture, { timeout: 40_000 }).toBe(front);
+  await expect(marked).toHaveText('Front');
+  // Turned away from the front by hand, the car is in none of the views.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 150, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(marked).toHaveCount(0, { timeout: 40_000 });
   expect(errors).toEqual([]);
 });
 
@@ -1583,6 +1593,7 @@ test('the 3D car follows a real qualifying lap, and not one that was deleted', a
   await noSidewaysScroll(page);
   // Behind the car there is no air either, so the road stays clear.
   await page.getByRole('button', { name: 'Chase', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Chase', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Smooth air')).toHaveCount(0);
   await place.fill('30.5');
   await expect(numbers).toContainText('Gear4');
